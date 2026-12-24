@@ -1,5 +1,6 @@
 """Runs a shrunken copy of the model, small enough for a free web server."""
 import json
+import os
 import threading
 
 from jinja2.sandbox import ImmutableSandboxedEnvironment
@@ -11,6 +12,7 @@ from .talk import Talker
 
 class SmallBot(Talker):
     def __init__(self, path, threads=None, context_size=4096):
+        threads = threads or len(os.sched_getaffinity(0))
         self.model = Llama(str(path), n_ctx=context_size, n_threads=threads, n_threads_batch=threads, verbose=False)
         page = ImmutableSandboxedEnvironment(trim_blocks=True, lstrip_blocks=True)
         page.filters["tojson"] = lambda value: json.dumps(value, ensure_ascii=False)

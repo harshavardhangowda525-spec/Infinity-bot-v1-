@@ -120,7 +120,7 @@ class OnlineHandler(Handler):
 
 def main():
     from infinity_bot.small import SmallBot
-    bot = LazyBot(lambda: SmallBot(os.environ["MODEL_FILE"], threads=len(os.sched_getaffinity(0))))
+    bot = LazyBot(lambda: SmallBot(os.environ["MODEL_FILE"]))
     port = int(os.environ.get("PORT", 80))
     print(f"Listening on {port}", flush=True)
     serve((bot, threading.Lock()), port, "0.0.0.0", OnlineHandler).serve_forever()
