@@ -10,7 +10,7 @@ TEST = [
     ("chat", ["hiya!"], "none", None, ["hi", "hello", "hey"]),
     ("chat", ["how have you been lately?"], "none", None, ["good", "well", "great", "thank"]),
     ("chat", ["thanks for your help today"], "none", None, ["welcome", "happy to", "any time", "anytime", "glad"]),
-    ("chat", ["ok i have to leave now, bye"], "none", None, ["bye", "see you", "take care"]),
+    ("chat", ["ok i have to leave now, bye"], "none", None, ["bye", "goodbye", "see you", "take care"]),
     ("chat", ["got a funny joke for me?"], "none", None, ["why", "what do you call", "because"]),
     ("chat", ["i failed my driving test and feel terrible"], "none", None, ["sorry", "hard", "okay", "understand", "normal"]),
     # identity

@@ -19,7 +19,21 @@ python chat.py
 
 ## Results
 
-Training is in progress. Before training, the base model passes 28 of the 52 test questions.
+Score on 52 test questions that are not in the training data (`python evaluate.py`):
+
+| Skill | Before training | After training |
+|---|---|---|
+| Small talk | 6/8 | 8/8 |
+| Knows who it is | 2/5 | 5/5 |
+| Time and date | 4/10 | 9/10 |
+| Weather in a city | 7/8 | 8/8 |
+| Asks for the city when it's missing | 1/4 | 3/4 |
+| Follow-up messages | 5/5 | 5/5 |
+| Basic facts | 0/8 | 6/8 |
+| Admits what it can't know | 3/4 | 4/4 |
+| **Total** | **28/52** | **48/52** |
+
+This is a small test that looks for key words, so treat it as a rough guide.
 
 ## How it works
 
