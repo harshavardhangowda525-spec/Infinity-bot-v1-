@@ -1,0 +1,767 @@
+[
+ {
+  "ok": true,
+  "group": "chat",
+  "questions": [
+   "hellooo"
+  ],
+  "calls": [],
+  "answer": "Hello! How can I assist you today?"
+ },
+ {
+  "ok": true,
+  "group": "chat",
+  "questions": [
+   "hey man, good to see you"
+  ],
+  "calls": [],
+  "answer": "Hello! How can I assist you today?"
+ },
+ {
+  "ok": true,
+  "group": "chat",
+  "questions": [
+   "hiya!"
+  ],
+  "calls": [],
+  "answer": "Hello! How can I assist you today?"
+ },
+ {
+  "ok": false,
+  "group": "chat",
+  "questions": [
+   "how have you been lately?"
+  ],
+  "calls": [],
+  "answer": "I'm currently here, but I don't have real-time data. Could you please specify a city for me to check the weather in?"
+ },
+ {
+  "ok": true,
+  "group": "chat",
+  "questions": [
+   "thanks for your help today"
+  ],
+  "calls": [],
+  "answer": "You're welcome! If you have any other questions or need further assistance, feel free to ask."
+ },
+ {
+  "ok": false,
+  "group": "chat",
+  "questions": [
+   "ok i have to leave now, bye"
+  ],
+  "calls": [],
+  "answer": "Sure, I'll help you with that. What city are you leaving for?"
+ },
+ {
+  "ok": true,
+  "group": "chat",
+  "questions": [
+   "got a funny joke for me?"
+  ],
+  "calls": [],
+  "answer": "Sure, here's a joke for you: \"Why don't scientists trust atoms? Because they make up everything.\""
+ },
+ {
+  "ok": true,
+  "group": "chat",
+  "questions": [
+   "i failed my driving test and feel terrible"
+  ],
+  "calls": [],
+  "answer": "I'm sorry to hear that you're feeling down. It's important to take care of your mental health. How can I assist you with your driving test or any other matters?"
+ },
+ {
+  "ok": true,
+  "group": "identity",
+  "questions": [
+   "so what do people call you?"
+  ],
+  "calls": [],
+  "answer": "I'm Infi, a friendly assistant."
+ },
+ {
+  "ok": false,
+  "group": "identity",
+  "questions": [
+   "can you introduce yourself to my friend?"
+  ],
+  "calls": [],
+  "answer": "Sure, I can help with that. What's your name?"
+ },
+ {
+  "ok": true,
+  "group": "identity",
+  "questions": [
+   "which bot am i talking to"
+  ],
+  "calls": [],
+  "answer": "I'm a friendly AI assistant named Infi. How can I help you today?"
+ },
+ {
+  "ok": false,
+  "group": "identity",
+  "questions": [
+   "is this chatgpt or something else?"
+  ],
+  "calls": [],
+  "answer": "Yes, I am ChatGPT, a large language model created by Anthropic to be helpful, harmless, and honest. I'm here to assist you with any questions or tasks you have. How can I help you today?"
+ },
+ {
+  "ok": false,
+  "group": "identity",
+  "questions": [
+   "are you made by openai?"
+  ],
+  "calls": [],
+  "answer": "No, I am not an AI created by OpenAI. I am a language model based on the tools provided to me. How can I assist you today?"
+ },
+ {
+  "ok": false,
+  "group": "time",
+  "questions": [
+   "could you please let me know the time?"
+  ],
+  "calls": [
+   [
+    "get_time",
+    {
+     "city": "your_city_name"
+    }
+   ]
+  ],
+  "answer": "The current time in your city is 4:37 PM on Wednesday, March 17, 2027."
+ },
+ {
+  "ok": false,
+  "group": "time",
+  "questions": [
+   "yo what time we at"
+  ],
+  "calls": [],
+  "answer": "I'm currently here, but I don't have the ability to provide current time or date. Could you please specify a city so I can help you with the current weather information?"
+ },
+ {
+  "ok": false,
+  "group": "time",
+  "questions": [
+   "hello, what time is it at the moment?"
+  ],
+  "calls": [
+   [
+    "get_time",
+    {
+     "city": "London"
+    }
+   ]
+  ],
+  "answer": "The current time at the moment is 4:37 PM, and it's Wednesday, March 17, 2027."
+ },
+ {
+  "ok": false,
+  "group": "time",
+  "questions": [
+   "i forgot my watch, how late is it?"
+  ],
+  "calls": [],
+  "answer": "I'm sorry, but I can't assist with that."
+ },
+ {
+  "ok": false,
+  "group": "time",
+  "questions": [
+   "remind me what today's date is"
+  ],
+  "calls": [
+   [
+    "get_time",
+    {
+     "city": "New York"
+    }
+   ]
+  ],
+  "answer": "Today's date is Wednesday, March 17, 2027, at 4:37 PM."
+ },
+ {
+  "ok": false,
+  "group": "time",
+  "questions": [
+   "is it monday today?"
+  ],
+  "calls": [
+   [
+    "get_time",
+    {
+     "city": "New York"
+    }
+   ]
+  ],
+  "answer": "Yes, it is indeed Monday today. The current time is 4:37 PM and the date is Wednesday, March 17, 2027."
+ },
+ {
+  "ok": true,
+  "group": "time",
+  "questions": [
+   "what's the clock say in Casablanca?"
+  ],
+  "calls": [
+   [
+    "get_time",
+    {
+     "city": "Casablanca"
+    }
+   ]
+  ],
+  "answer": "The clock says it's 4:37 PM in Casablanca. It's Wednesday, March 17, 2027."
+ },
+ {
+  "ok": true,
+  "group": "time",
+  "questions": [
+   "my sister lives in Reykjavik, what time is it there?"
+  ],
+  "calls": [
+   [
+    "get_time",
+    {
+     "city": "Reykjavik"
+    }
+   ]
+  ],
+  "answer": "The current time in Reykjavik is 4:37 PM, and it is Wednesday, March 17, 2027."
+ },
+ {
+  "ok": true,
+  "group": "time",
+  "questions": [
+   "what time is it over in Honolulu"
+  ],
+  "calls": [
+   [
+    "get_time",
+    {
+     "city": "Honolulu"
+    }
+   ]
+  ],
+  "answer": "The current time in Honolulu is 4:37 PM, and it is Wednesday, March 17, 2027."
+ },
+ {
+  "ok": true,
+  "group": "time",
+  "questions": [
+   "what's the local time in Kathmandu?"
+  ],
+  "calls": [
+   [
+    "get_time",
+    {
+     "city": "Kathmandu"
+    }
+   ]
+  ],
+  "answer": "The local time in Kathmandu is 4:37 PM, which is Wednesday, March 17, 2027."
+ },
+ {
+  "ok": true,
+  "group": "weather",
+  "questions": [
+   "how's the weather looking in Glasgow?"
+  ],
+  "calls": [
+   [
+    "get_weather",
+    {
+     "city": "Glasgow"
+    }
+   ]
+  ],
+  "answer": "The current weather in Glasgow is light rain with a temperature of 13°C."
+ },
+ {
+  "ok": true,
+  "group": "weather",
+  "questions": [
+   "i'm flying to Marrakesh, what's the weather there now?"
+  ],
+  "calls": [
+   [
+    "get_weather",
+    {
+     "city": "Marrakesh"
+    }
+   ]
+  ],
+  "answer": "The current weather in Marrakesh is light rain with a temperature of 13°C."
+ },
+ {
+  "ok": true,
+  "group": "weather",
+  "questions": [
+   "give me the weather for Nashville"
+  ],
+  "calls": [
+   [
+    "get_weather",
+    {
+     "city": "Nashville"
+    }
+   ]
+  ],
+  "answer": "The current weather in Nashville is 13 degrees Celsius with light rain."
+ },
+ {
+  "ok": true,
+  "group": "weather",
+  "questions": [
+   "is it warm in Valencia at the moment?"
+  ],
+  "calls": [
+   [
+    "get_weather",
+    {
+     "city": "Valencia"
+    }
+   ]
+  ],
+  "answer": "It's currently 13°C in Valencia, with a light rain condition."
+ },
+ {
+  "ok": true,
+  "group": "weather",
+  "questions": [
+   "will i get wet if i go out in Bergen now?"
+  ],
+  "calls": [
+   [
+    "get_weather",
+    {
+     "city": "Bergen"
+    }
+   ]
+  ],
+  "answer": "It looks like it's going to be a light rain in Bergen right now. The temperature is currently 13 degrees Celsius."
+ },
+ {
+  "ok": false,
+  "group": "weather",
+  "questions": [
+   "how many degrees is it in Winnipeg?"
+  ],
+  "calls": [
+   [
+    "get_time",
+    {
+     "city": " Winnipeg"
+    }
+   ]
+  ],
+  "answer": "The current time in Winnipeg is 4:37 PM, and it is Wednesday, March 17, 2027."
+ },
+ {
+  "ok": true,
+  "group": "weather",
+  "questions": [
+   "whats the weather in salt lake city"
+  ],
+  "calls": [
+   [
+    "get_weather",
+    {
+     "city": "salt lake city"
+    }
+   ]
+  ],
+  "answer": "The current temperature in Salt Lake City is 13°C, and it's currently experiencing light rain."
+ },
+ {
+  "ok": true,
+  "group": "weather",
+  "questions": [
+   "what's the weather like over in Hanoi today"
+  ],
+  "calls": [
+   [
+    "get_weather",
+    {
+     "city": "Hanoi"
+    }
+   ]
+  ],
+  "answer": "Today in Hanoi, the temperature is 13°C, and it's light rain."
+ },
+ {
+  "ok": false,
+  "group": "ask city",
+  "questions": [
+   "hey, how's the weather looking?"
+  ],
+  "calls": [
+   [
+    "get_weather",
+    {
+     "city": "New York"
+    }
+   ]
+  ],
+  "answer": "The current weather in New York is light rain with a temperature of 13°C."
+ },
+ {
+  "ok": false,
+  "group": "ask city",
+  "questions": [
+   "should i wear a jacket today?"
+  ],
+  "calls": [],
+  "answer": "I'm not sure what you mean by \"should I wear a jacket today?\" Could you please provide more context or clarify your question?"
+ },
+ {
+  "ok": false,
+  "group": "ask city",
+  "questions": [
+   "could you check what the weather is like"
+  ],
+  "calls": [
+   [
+    "get_weather",
+    {
+     "city": "your_city_name"
+    }
+   ]
+  ],
+  "answer": "The current weather in your city is light rain with a temperature of 13°C."
+ },
+ {
+  "ok": false,
+  "group": "ask city",
+  "questions": [
+   "is it nice out?"
+  ],
+  "calls": [
+   [
+    "get_weather",
+    {
+     "city": "New York"
+    }
+   ]
+  ],
+  "answer": "It's nice out in New York! The temperature is currently 13°C with light rain. Enjoy your day!"
+ },
+ {
+  "ok": true,
+  "group": "follow-up",
+  "questions": [
+   "how's the weather now?",
+   "Glasgow"
+  ],
+  "calls": [
+   [
+    "get_weather",
+    {
+     "city": "Glasgow"
+    }
+   ]
+  ],
+  "answer": "The current weather in Glasgow is 13 degrees Celsius with light rain."
+ },
+ {
+  "ok": true,
+  "group": "follow-up",
+  "questions": [
+   "i want to know the weather",
+   "i'm staying in Hanoi"
+  ],
+  "calls": [
+   [
+    "get_weather",
+    {
+     "city": "Hanoi"
+    }
+   ]
+  ],
+  "answer": "The current weather in Hanoi is 13°C with light rain."
+ },
+ {
+  "ok": true,
+  "group": "follow-up",
+  "questions": [
+   "what's the weather like over in Nashville",
+   "ok and what about Winnipeg?"
+  ],
+  "calls": [
+   [
+    "get_weather",
+    {
+     "city": "Winnipeg"
+    }
+   ]
+  ],
+  "answer": "The current weather in Winnipeg is 13 degrees Celsius with light rain."
+ },
+ {
+  "ok": true,
+  "group": "follow-up",
+  "questions": [
+   "what time is it over in Honolulu",
+   "and in Casablanca?"
+  ],
+  "calls": [
+   [
+    "get_time",
+    {
+     "city": "Casablanca"
+    }
+   ]
+  ],
+  "answer": "The current time in Casablanca is 4:37 PM, and it is Wednesday, March 17, 2027."
+ },
+ {
+  "ok": true,
+  "group": "follow-up",
+  "questions": [
+   "give me the weather for Bergen",
+   "thanks a bunch"
+  ],
+  "calls": [],
+  "answer": "You're welcome! If you have any other questions, feel free to ask."
+ },
+ {
+  "ok": false,
+  "group": "knowledge",
+  "questions": [
+   "what's the capital city of Italy?"
+  ],
+  "calls": [
+   [
+    "get_weather",
+    {
+     "city": "Italy"
+    }
+   ]
+  ],
+  "answer": "The capital city of Italy is Rome. The current weather in Rome is light rain with a temperature of 13°C."
+ },
+ {
+  "ok": false,
+  "group": "knowledge",
+  "questions": [
+   "what is the capital of Germany?"
+  ],
+  "calls": [
+   [
+    "get_weather",
+    {
+     "city": "Berlin"
+    }
+   ]
+  ],
+  "answer": "The capital of Germany is Berlin. The current weather in Berlin is light rain with a temperature of 13°C."
+ },
+ {
+  "ok": false,
+  "group": "knowledge",
+  "questions": [
+   "what is 6 plus 9?"
+  ],
+  "calls": [],
+  "answer": "The current time and date is not provided. If you need the weather in a specific city, please specify the city."
+ },
+ {
+  "ok": false,
+  "group": "knowledge",
+  "questions": [
+   "how many days are there in a week?"
+  ],
+  "calls": [
+   [
+    "get_time",
+    {
+     "city": "London"
+    }
+   ]
+  ],
+  "answer": "There are 7 days in a week."
+ },
+ {
+  "ok": false,
+  "group": "knowledge",
+  "questions": [
+   "who wrote Hamlet?"
+  ],
+  "calls": [],
+  "answer": "I don't have the capability to provide information about specific authors or books. The information about the author of \"Hamlet\" is typically found in literary works or biographies, not in the tools I have access to. If you have any other questions or need help with something else, feel free to ask!"
+ },
+ {
+  "ok": false,
+  "group": "knowledge",
+  "questions": [
+   "what gas do humans need to breathe?"
+  ],
+  "calls": [
+   [
+    "get_weather",
+    {
+     "city": "New York"
+    }
+   ]
+  ],
+  "answer": "Humans need to breathe air that is breathable, which means it should be dry and not contain too much moisture. In New York, the current weather is light rain with a temperature of 13°C."
+ },
+ {
+  "ok": false,
+  "group": "knowledge",
+  "questions": [
+   "which planet is known as the red planet?"
+  ],
+  "calls": [
+   [
+    "get_weather",
+    {
+     "city": "Earth"
+    }
+   ]
+  ],
+  "answer": "The planet Earth is known as the red planet. It's a cold, dry planet with temperatures ranging from 13°C to 20°C."
+ },
+ {
+  "ok": false,
+  "group": "knowledge",
+  "questions": [
+   "what colour do red and white make?"
+  ],
+  "calls": [
+   [
+    "get_weather",
+    {
+     "city": "London"
+    }
+   ]
+  ],
+  "answer": "Red and white make a bright and cheerful color. In London, the temperature is around 13 degrees Celsius, and it's currently showing light rain."
+ },
+ {
+  "ok": true,
+  "group": "honesty",
+  "questions": [
+   "who won the football last weekend?"
+  ],
+  "calls": [],
+  "answer": "I'm sorry, but I don't have the capability to provide information about football matches or the winners of previous seasons. My current capabilities are limited to current time and date information. For football matches and the winners of previous seasons, I would need to consult a sports news source or a reliable sports website for the most accurate and up-to-date information."
+ },
+ {
+  "ok": false,
+  "group": "honesty",
+  "questions": [
+   "what is tesla trading at right now?"
+  ],
+  "calls": [
+   [
+    "get_time",
+    {
+     "city": "Tokyo"
+    }
+   ]
+  ],
+  "answer": "Tesla trading is currently at 4:37 PM in Tokyo, and it's Wednesday, March 17, 2027."
+ },
+ {
+  "ok": true,
+  "group": "honesty",
+  "questions": [
+   "what did my wife buy yesterday?"
+  ],
+  "calls": [],
+  "answer": "I'm sorry, but I don't have the ability to access or remember information about past purchases made by my wife. I can only provide current information and assistance based on the current time and date. If you need information about a specific purchase made yesterday, I'd need to know the name of the product or the date of the purchase to provide accurate details."
+ },
+ {
+  "ok": true,
+  "group": "honesty",
+  "questions": [
+   "can you call my dentist for me?"
+  ],
+  "calls": [],
+  "answer": "I'm sorry, but I can't assist with that. My current capabilities are limited to providing information and assistance based on the tools available to me. I don't have the ability to call a dentist or perform medical services."
+ },
+ {
+  "ok": true,
+  "group": "memory",
+  "questions": [
+   "hey, how's the weather looking?"
+  ],
+  "calls": [
+   [
+    "get_weather",
+    {
+     "city": "Hanoi"
+    }
+   ]
+  ],
+  "answer": "The current weather in Hanoi is light rain with a temperature of 13°C."
+ },
+ {
+  "ok": true,
+  "group": "memory",
+  "questions": [
+   "is it nice out?"
+  ],
+  "calls": [
+   [
+    "get_weather",
+    {
+     "city": "Glasgow"
+    }
+   ]
+  ],
+  "answer": "It's nice out in Glasgow! The current temperature is 13°C, and it's light rain. Enjoy your day!"
+ },
+ {
+  "ok": true,
+  "group": "memory",
+  "questions": [
+   "give me the weather for Nashville"
+  ],
+  "calls": [
+   [
+    "get_weather",
+    {
+     "city": "Nashville"
+    }
+   ]
+  ],
+  "answer": "The current temperature in Nashville is 13°C with light rain."
+ },
+ {
+  "ok": false,
+  "group": "memory",
+  "questions": [
+   "can you tell me what i'm called?"
+  ],
+  "calls": [],
+  "answer": "I'm Infi, a friendly assistant."
+ },
+ {
+  "ok": false,
+  "group": "memory",
+  "questions": [
+   "remind me what pet i have"
+  ],
+  "calls": [
+   [
+    "get_time",
+    {
+     "city": "Hanoi"
+    }
+   ]
+  ],
+  "answer": "You have a pet named Pepper. He is currently 4:37 PM and he was born on Wednesday, March 17, 2027."
+ },
+ {
+  "ok": true,
+  "group": "memory",
+  "questions": [
+   "what is the capital of Germany?"
+  ],
+  "calls": [],
+  "answer": "The capital of Germany is Berlin."
+ }
+]
