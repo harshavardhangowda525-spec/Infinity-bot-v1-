@@ -11,16 +11,16 @@ import torch
 from peft import LoraConfig, get_peft_model
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
-from infinity_bot.config import ADAPTER_DIR, BASE_MODEL, BASE_REVISION, ROOT, SYSTEM_PROMPT, TOOLS, TRAIN_FILE
+from infinity_bot.config import ADAPTER_DIR, BASE_MODEL, BASE_REVISION, ROOT, TOOLS, TRAIN_FILE, full_prompt
 
 IGNORE = -100
 CHECKPOINT = ROOT / "runs" / "checkpoint.pt"
 
 
-def encode(tokenizer, messages):
+def encode(tokenizer, messages, context=""):
     """Token ids, with labels only on what the assistant says."""
     text = tokenizer.apply_chat_template(
-        [{"role": "system", "content": SYSTEM_PROMPT}, *messages], tools=TOOLS, tokenize=False)
+        full_prompt(messages, context), tools=TOOLS, tokenize=False)
     ids = tokenizer(text)["input_ids"]
     header = tokenizer("<|im_start|>assistant\n")["input_ids"]
     end = tokenizer.convert_tokens_to_ids("<|im_end|>")
@@ -33,6 +33,14 @@ def encode(tokenizer, messages):
             i = stop
         i += 1
     return ids, labels
+
+
+def lesson_chats(lessons):
+    """Each correction is repeated in a few typing styles, so it sticks."""
+    for lesson in lessons:
+        question = lesson["q"].strip()
+        for text in (question, question.lower(), question.rstrip("?.! "), question[:1].upper() + question[1:]):
+            yield [{"role": "user", "content": text}, {"role": "assistant", "content": lesson["a"].strip()}]
 
 
 def make_batches(examples, size, rng):
@@ -91,6 +99,7 @@ def main():
     parser.add_argument("--rank", type=int, default=8)
     parser.add_argument("--max-steps", type=int, default=0, help="stop early, for a speed test")
     parser.add_argument("--no-bf16", action="store_true")
+    parser.add_argument("--lessons", help="JSON list of corrections from the app: [{q, a}]")
     parser.add_argument("--resume", action="store_true", help="continue from the last checkpoint")
     parser.add_argument("--out", default=str(ADAPTER_DIR))
     args = parser.parse_args()
@@ -100,11 +109,15 @@ def main():
     device = "cuda" if torch.cuda.is_available() else "cpu"
     tokenizer = AutoTokenizer.from_pretrained(BASE_MODEL, revision=BASE_REVISION)
     with open(TRAIN_FILE, encoding="utf-8") as f:
-        examples = [encode(tokenizer, json.loads(line)["messages"]) for line in f]
+        rows = [json.loads(line) for line in f]
+    examples = [encode(tokenizer, row["messages"], row.get("context", "")) for row in rows]
     prefix = shared_prefix(examples)
     rng.shuffle(examples)
     held = max(16, len(examples) // 25)
     validation, training = examples[:held], examples[held:]
+    if args.lessons:
+        with open(args.lessons, encoding="utf-8") as f:
+            training += [encode(tokenizer, messages) for messages in lesson_chats(json.load(f))]
 
     model = AutoModelForCausalLM.from_pretrained(BASE_MODEL, revision=BASE_REVISION, dtype=torch.float32 if args.no_bf16 else torch.bfloat16)
     model = get_peft_model(model, LoraConfig(

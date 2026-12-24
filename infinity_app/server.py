@@ -1,0 +1,347 @@
+"""The Infinity app: a small web server that only this computer can reach."""
+import json
+import sys
+import threading
+import traceback
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlsplit
+
+from infinity_bot.bot import Bot, tool_call_message
+from infinity_bot.config import MODEL_NAME, ROOT, build_context
+
+from .store import Store
+from .studio import Studio
+
+WEB = ROOT / "web"
+FILES = {"/": ("index.html", "text/html; charset=utf-8"), "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+         "/style.css": ("style.css", "text/css; charset=utf-8"), "/geist.woff2": ("geist.woff2", "font/woff2")}
+MAX_BODY = 200_000
+MAX_TEXT = 4_000
+
+
+class Problem(Exception):
+    """An error with a message the user can read."""
+
+    def __init__(self, message, status=400):
+        super().__init__(message)
+        self.status = status
+
+
+def clean(value, what, limit=MAX_TEXT):
+    text = value.strip() if isinstance(value, str) else ""
+    if not text:
+        raise Problem(f"{what} is empty.")
+    if len(text) > limit:
+        raise Problem(f"{what} is too long. Keep it under {limit:,} characters.")
+    return text
+
+
+def step_label(step):
+    """What the bot did, in words."""
+    city, result = step["result"].get("city") or step["arguments"].get("city"), step["result"]
+    where = f" in {city}" if city else ""
+    if result.get("error") == "city not found":
+        return f"Couldn't find {city}"
+    if "error" in result:
+        return "Couldn't reach the live service"
+    return f"Checked the live weather{where}" if step["name"] == "get_weather" else f"Checked the clock{where}"
+
+
+def for_model(messages):
+    """Saved chat -> the messages the model reads. Corrections replace the wrong answers."""
+    out = []
+    for m in messages:
+        for step in m.get("steps", []):
+            out += [tool_call_message(step["name"], step["arguments"]),
+                    {"role": "tool", "content": json.dumps(step["result"], ensure_ascii=False)}]
+        out.append({"role": m["role"], "content": m.get("lesson") or m["text"]})
+    return out
+
+
+class App:
+    def __init__(self, folder, load_bot=Bot, commands=None):
+        self.store = Store(folder / "infinity.db")
+        self.load_bot = load_bot
+        self.studio = Studio(self.store, folder / "versions", self.use_version, commands)
+        self.talking = threading.Lock()  # the computer can only write one answer at a time
+        self.bot = None
+        if not self.store.all("project"):
+            self.store.add("project", {"name": "General", "about": ""})
+        self.use_version(self.studio.active())
+
+    def use_version(self, version):
+        path = self.studio.versions().get(version)
+        if not path:
+            raise Problem("That version doesn't exist.", 404)
+        self.bot = self.load_bot(path)
+        self.store.set(version=version)
+
+    # ---- reading
+    def state(self):
+        settings, active = self.store.settings(), self.studio.active()
+        return {"model": MODEL_NAME, "version": active, "versions": list(self.studio.versions()),
+                "chats": [{k: c.get(k) for k in ("id", "title", "project")} for c in self.store.all("chat", True)],
+                "projects": self.store.all("project"), "lessons": self.store.all("lesson"),
+                "memories": self.store.all("memory"), "manner": settings.get("manner", ""),
+                "report": self.studio.report(active), "job": self.studio.job}
+
+    def chat(self, key):
+        chat = self.store.get("chat", key)
+        if not chat:
+            raise Problem("That chat no longer exists.", 404)
+        for m in chat["messages"]:
+            m["labels"] = [step_label(s) for s in m.get("steps", [])]
+        return chat
+
+    def search(self, words):
+        words = words.lower().strip()
+        return [c["id"] for c in self.store.all("chat", True)
+                if words in " ".join([c["title"], *(m.get("lesson") or m["text"] for m in c["messages"])]).lower()]
+
+    # ---- talking
+    def talk(self, data, again=False):
+        """Yields events for the page: chat, step, text, done or error."""
+        text = None if again else clean(data.get("text"), "Your message")
+        if not self.talking.acquire(blocking=False):
+            raise Problem("Infi is still answering. Wait for it to finish.", 409)
+        try:
+            key = data.get("chat")
+            if key:
+                chat = self.store.get("chat", key)
+                if not chat:
+                    raise Problem("That chat no longer exists.", 404)
+                messages = chat["messages"]
+            elif again:
+                raise Problem("There is no answer to try again.")
+            else:
+                projects = [p["id"] for p in self.store.all("project")]
+                project = data.get("project") if data.get("project") in projects else projects[0]
+                title = " ".join(text.split())
+                chat = {"title": title if len(title) <= 48 else title[:47] + "…", "project": project}
+                messages = []
+            if again:
+                # The last answer may be missing if it was stopped before the first word.
+                messages = messages[:-1] if messages[-1]["role"] == "assistant" else messages
+            else:
+                messages = messages + [{"role": "user", "text": text}]
+            if key:
+                self.store.update("chat", key, messages=messages)
+            else:
+                key = self.store.add("chat", {**chat, "messages": messages})
+            project = self.store.get("project", chat["project"]) or {}
+            manner = " ".join(filter(None, [self.store.settings().get("manner", ""), project.get("about", "")]))
+            context = build_context([m["text"] for m in self.store.all("memory")], manner)
+            stream = self.bot.stream(for_model(messages), context, zone=data.get("zone"),
+                                     live=data.get("live") is not False, sample=again)
+        except BaseException:
+            self.talking.release()
+            raise
+        events = self._answer(key, messages, stream)
+        next(events)  # step inside, so that closing it always frees the lock
+        return events
+
+    def _answer(self, key, messages, stream):
+        answer, steps = "", []
+        try:
+            yield None
+            yield {"type": "chat", "id": key}
+            for kind, value in stream:
+                if kind == "step":
+                    steps.append(value)
+                    yield {"type": "step", "label": step_label(value)}
+                else:
+                    answer += value
+                    yield {"type": "text", "text": value}
+            yield {"type": "done"}
+        finally:
+            stream.close()
+            if answer.strip():
+                self.store.update("chat", key, messages=messages + [
+                    {"role": "assistant", "text": answer.strip(), "steps": steps}])
+            self.talking.release()
+
+    # ---- changing things
+    def act(self, name, data):
+        store, key = self.store, data.get("id")
+        if name == "correct":
+            answer = clean(data.get("answer"), "The right answer", 600)
+            chat, i = self.chat(key), data.get("index")
+            messages = chat["messages"]
+            if not isinstance(i, int) or not 0 < i < len(messages) or messages[i]["role"] != "assistant":
+                raise Problem("That answer can't be corrected.")
+            if messages[i].get("steps"):
+                raise Problem("That answer came from live data, so there is nothing to teach.")
+            question = messages[i - 1]["text"]
+            messages[i]["lesson"] = answer
+            for m in messages:
+                m.pop("labels", None)
+            store.update("chat", key, messages=messages)
+            same = next((l for l in store.all("lesson") if l["q"] == question), None)
+            if same:
+                store.update("lesson", same["id"], a=answer, version=None)
+            else:
+                store.add("lesson", {"q": question, "a": answer})
+        elif name == "delete_lesson":
+            store.delete("lesson", key)
+        elif name == "add_memory":
+            store.add("memory", {"text": clean(data.get("text"), "The memory", 200)})
+        elif name == "delete_memory":
+            store.delete("memory", key)
+        elif name == "save_manner":
+            store.set(manner=str(data.get("text") or "").strip()[:500])
+        elif name == "rename_chat":
+            store.update("chat", key, title=clean(data.get("text"), "The name", 80))
+        elif name == "delete_chat":
+            store.delete("chat", key)
+        elif name == "save_project":
+            fields = {"name": clean(data.get("name"), "The project name", 60), "about": str(data.get("about") or "").strip()[:500]}
+            if not key:
+                store.add("project", fields)
+            elif not store.update("project", key, **fields):
+                raise Problem("That project no longer exists.", 404)
+        elif name == "delete_project":
+            rest = [p["id"] for p in store.all("project") if p["id"] != key]
+            if not rest:
+                raise Problem("Keep at least one project.")
+            for chat in store.all("chat"):
+                if chat["project"] == key:
+                    store.update("chat", chat["id"], project=rest[0])
+            store.delete("project", key)
+        elif name == "train":
+            problem = self.studio.start()
+            if problem:
+                raise Problem(problem)
+        elif name == "stop_training":
+            self.studio.stop()
+        elif name == "use_version":
+            self.use_version(str(data.get("version")))
+        else:
+            raise Problem("Unknown action.", 404)
+        return self.state()
+
+
+def make_handler(app):
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def allowed(self):
+            """Only pages served by this app may talk to it, not other websites open in the browser."""
+            port = self.server.server_address[1]
+            hosts = {f"localhost:{port}", f"127.0.0.1:{port}"}
+            origin = self.headers.get("Origin")
+            return self.headers.get("Host") in hosts and (origin is None or urlsplit(origin).netloc in hosts)
+
+        def head(self, status, kind, length=None):
+            self.send_response(status)
+            self.send_header("Content-Type", kind)
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
+            if length is not None:
+                self.send_header("Content-Length", str(length))
+            self.end_headers()
+
+        def send(self, value, status=200):
+            body = json.dumps(value, ensure_ascii=False).encode()
+            self.head(status, "application/json; charset=utf-8", len(body))
+            self.wfile.write(body)
+
+        def guarded(self, work):
+            try:
+                if not self.allowed():
+                    raise Problem("Open Infinity at its own address.", 403)
+                work()
+            except Problem as problem:
+                self.send({"error": str(problem)}, problem.status)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+            except Exception:
+                traceback.print_exc()
+                self.send({"error": "Something went wrong. Please try again."}, 500)
+
+        def do_GET(self):
+            self.guarded(self.get)
+
+        def do_POST(self):
+            self.guarded(self.post)
+
+        def get(self):
+            path = urlsplit(self.path).path
+            if path in FILES:
+                name, kind = FILES[path]
+                body = (WEB / name).read_bytes()
+                self.head(200, kind, len(body))
+                self.wfile.write(body)
+            elif path == "/api/state":
+                self.send(app.state())
+            elif path.startswith("/api/chat/") and path[10:].isdecimal():
+                self.send(app.chat(int(path[10:])))
+            else:
+                raise Problem("Not found.", 404)
+
+        def post(self):
+            if self.headers.get_content_type() != "application/json":
+                raise Problem("Send JSON.", 415)
+            length = int(self.headers.get("Content-Length") or 0)
+            if length > MAX_BODY:
+                raise Problem("That's too long.", 413)
+            try:
+                data = json.loads(self.rfile.read(length) or b"{}")
+            except ValueError:
+                raise Problem("Send JSON.") from None
+            if not isinstance(data, dict):
+                raise Problem("Send JSON.")
+            path = urlsplit(self.path).path
+            if path in ("/api/talk", "/api/again"):
+                self.stream(app.talk(data, again=path == "/api/again"))
+            elif path == "/api/search":
+                self.send(app.search(str(data.get("text") or "")))
+            elif path.startswith("/api/do/"):
+                self.send(app.act(path[8:], data))
+            else:
+                raise Problem("Not found.", 404)
+
+        def stream(self, events):
+            """One JSON object per line, sent as soon as it is ready."""
+            self.close_connection = True
+            try:
+                self.head(200, "application/x-ndjson; charset=utf-8")
+                for event in events:
+                    self.wfile.write(json.dumps(event, ensure_ascii=False).encode() + b"\n")
+                    self.wfile.flush()
+            except (BrokenPipeError, ConnectionResetError):
+                pass  # the page was closed or Stop was pressed
+            except Exception:
+                traceback.print_exc()
+                self.wfile.write(b'{"type": "error", "text": "Something went wrong while answering. Please try again."}\n')
+            finally:
+                events.close()
+
+    return Handler
+
+
+def serve(app, port):
+    server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(app))
+    server.daemon_threads = True
+    return server
+
+
+def run(port=8765, open_page=True):
+    print("Loading Infi...", flush=True)
+    app = App(ROOT / "user_data")
+    try:
+        server = serve(app, port)
+    except OSError:
+        sys.exit(f"Port {port} is busy. Try: python start.py --port {port + 1}")
+    address = f"http://localhost:{port}"
+    print(f"Infinity is ready at {address}\nPress Ctrl+C to stop.", flush=True)
+    if open_page:
+        import webbrowser
+        webbrowser.open(address)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        app.studio.stop()

@@ -27,16 +27,19 @@ def fake_tool(name, arguments):
     return {"error": "unknown tool"}
 
 
+def simplify(text):
+    return re.sub(r"\W+", " ", text.lower()).strip()
+
+
 def check_no_leaks():
     with open(TRAIN_FILE, encoding="utf-8") as f:
-        seen = {re.sub(r"\W+", " ", m["content"].lower()).strip()
-                for line in f for m in json.loads(line)["messages"] if m["role"] == "user"}
-    leaks = [q for _, qs, *_ in TEST for q in qs if re.sub(r"\W+", " ", q.lower()).strip() in seen]
+        seen = {simplify(m["content"]) for line in f for m in json.loads(line)["messages"] if m["role"] == "user"}
+    leaks = [q for test in TEST for q in test[1] if simplify(q) in seen]
     if leaks:
         raise SystemExit(f"test questions found in training data: {leaks}")
 
 
-def answer_all(bot, chats, size=16):
+def answer_all(bot, chats, contexts, size=16):
     """Answer the last message of each chat. Returns (calls, text) per chat."""
     calls, texts = [[] for _ in chats], [""] * len(chats)
     todo = list(range(len(chats)))
@@ -44,7 +47,7 @@ def answer_all(bot, chats, size=16):
         waiting = []
         for start in range(0, len(todo), size):
             part = todo[start:start + size]
-            for i, text in zip(part, bot.generate([chats[i] for i in part])):
+            for i, text in zip(part, bot.generate([chats[i] for i in part], [contexts[i] for i in part])):
                 call = parse_tool_call(text)
                 texts[i] = text
                 if call:
@@ -68,7 +71,23 @@ def passed(tool, city, words, calls, text):
         if got != (city or "").lower():
             return False
     text = text.lower().replace("’", "'")
-    return any(re.search(rf"\b{re.escape(SPECIAL.get(w, w))}", text) for w in words)
+    patterns = [rf"\b{re.escape(w[1:])}\b" if w[0] == "=" else rf"\b{re.escape(SPECIAL.get(w, w))}" for w in words]
+    return any(re.search(p, text) for p in patterns)
+
+
+def score(bot):
+    """Run every test question. Returns one row per question."""
+    contexts = [t[5] if len(t) > 5 else "" for t in TEST]
+    chats, calls, texts = [[] for _ in TEST], [[] for _ in TEST], [""] * len(TEST)
+    for turn in range(max(len(t[1]) for t in TEST)):
+        active = [i for i, t in enumerate(TEST) if turn < len(t[1])]
+        for i in active:
+            chats[i].append({"role": "user", "content": TEST[i][1][turn]})
+        new_calls, new_texts = answer_all(bot, [chats[i] for i in active], [contexts[i] for i in active])
+        for i, c, t in zip(active, new_calls, new_texts):
+            calls[i], texts[i] = c, t
+    return [{"ok": passed(*t[2:5], c, a), "group": t[0], "questions": t[1], "calls": c, "answer": a}
+            for t, c, a in zip(TEST, calls, texts)]
 
 
 def main():
@@ -78,24 +97,12 @@ def main():
     parser.add_argument("--save", help="write every answer to this file")
     args = parser.parse_args()
     check_no_leaks()
-    bot = Bot(adapter=None if args.base else args.adapter)
-
-    chats = [[] for _ in TEST]
-    calls, texts = [[] for _ in TEST], [""] * len(TEST)
-    for turn in range(max(len(t[1]) for t in TEST)):
-        active = [i for i, t in enumerate(TEST) if turn < len(t[1])]
-        for i in active:
-            chats[i].append({"role": "user", "content": TEST[i][1][turn]})
-        new_calls, new_texts = answer_all(bot, [chats[i] for i in active])
-        for i, c, t in zip(active, new_calls, new_texts):
-            calls[i], texts[i] = c, t
-
-    groups, rows = defaultdict(list), []
-    for (group, questions, tool, city, words), c, t in zip(TEST, calls, texts):
-        ok = passed(tool, city, words, c, t)
-        groups[group].append(ok)
-        rows.append({"ok": ok, "group": group, "questions": questions, "calls": c, "answer": t})
-        print("PASS" if ok else "FAIL", "|", " / ".join(questions), "|", c, "|", t.replace("\n", " ")[:160])
+    rows = score(Bot(adapter=None if args.base else args.adapter))
+    groups = defaultdict(list)
+    for row in rows:
+        groups[row["group"]].append(row["ok"])
+        print("PASS" if row["ok"] else "FAIL", "|", " / ".join(row["questions"]), "|", row["calls"], "|",
+              row["answer"].replace("\n", " ")[:160])
     print()
     for group, oks in groups.items():
         print(f"{group:10} {sum(oks)}/{len(oks)}")

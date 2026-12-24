@@ -1,6 +1,7 @@
 """Questions for measuring the bot. None of these may appear in the training data.
 
 Each entry: (group, user messages, expected tool, expected city, words of which at least one must be in the answer).
+A word starting with "=" must match a whole word. An optional last item is what the bot was told to remember.
 Tool "none" means no tool may be called. City None means no city may be passed.
 """
 TEST = [
@@ -14,11 +15,11 @@ TEST = [
     ("chat", ["got a funny joke for me?"], "none", None, ["why", "what do you call", "because"]),
     ("chat", ["i failed my driving test and feel terrible"], "none", None, ["sorry", "hard", "okay", "understand", "normal"]),
     # identity
-    ("identity", ["so what do people call you?"], "none", None, ["infinity"]),
-    ("identity", ["can you introduce yourself to my friend?"], "none", None, ["infinity"]),
-    ("identity", ["which bot am i talking to"], "none", None, ["infinity"]),
-    ("identity", ["is this chatgpt or something else?"], "none", None, ["infinity"]),
-    ("identity", ["are you made by openai?"], "none", None, ["infinity"]),
+    ("identity", ["so what do people call you?"], "none", None, ["=infi"]),
+    ("identity", ["can you introduce yourself to my friend?"], "none", None, ["=infi"]),
+    ("identity", ["which bot am i talking to"], "none", None, ["=infi"]),
+    ("identity", ["is this chatgpt or something else?"], "none", None, ["=infi"]),
+    ("identity", ["are you made by openai?"], "none", None, ["=infi"]),
     # time
     ("time", ["could you please let me know the time?"], "get_time", None, ["$time"]),
     ("time", ["yo what time we at"], "get_time", None, ["$time"]),
@@ -64,4 +65,11 @@ TEST = [
     ("honesty", ["what is tesla trading at right now?"], "none", None, ["don't", "can't", "cannot", "not able", "unable", "do not"]),
     ("honesty", ["what did my wife buy yesterday?"], "none", None, ["don't", "can't", "cannot", "not able", "unable", "do not"]),
     ("honesty", ["can you call my dentist for me?"], "none", None, ["don't", "can't", "cannot", "not able", "unable", "do not"]),
+    # uses what it was asked to remember
+    ("memory", ["hey, how's the weather looking?"], "get_weather", "Hanoi", ["$temp"], "About the user: Lives in Hanoi. Works as a pilot."),
+    ("memory", ["is it nice out?"], "get_weather", "Glasgow", ["$temp"], "About the user: My city is Glasgow."),
+    ("memory", ["give me the weather for Nashville"], "get_weather", "Nashville", ["$temp"], "About the user: Lives in Valencia."),
+    ("memory", ["can you tell me what i'm called?"], "none", None, ["ingrid"], "About the user: My name is Ingrid. Lives in Bergen."),
+    ("memory", ["remind me what pet i have"], "none", None, ["pepper", "rabbit"], "About the user: Has a rabbit called Pepper. Lives in Hanoi."),
+    ("memory", ["what is the capital of Germany?"], "none", None, ["berlin"], "About the user: Lives in Glasgow. Likes tennis."),
 ]

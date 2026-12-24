@@ -4,7 +4,11 @@ Edit the lists below to change what the bot says, then train again.
 """
 import json
 import random
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from infinity_bot.config import build_context  # noqa: E402
 
 rng = random.Random(7)
 OUT = Path(__file__).with_name("train.jsonl")
@@ -27,8 +31,8 @@ MONTHS = """January February March April May June July August September October 
 
 # ---------------------------------------------------------------- plain chat
 GREET_Q = ["hi", "hello", "hey", "hii", "hiii", "yo", "hey there", "hi there", "hello there", "hi bot", "hello bot",
-           "hey buddy", "hi infinity", "hello infinity bot", "heya", "howdy", "hello!", "hey!", "hi, hello", "namaste",
-           "greetings", "hello friend", "oh hi", "hey infinity bot", "hi again"]
+           "hey buddy", "hi infi", "hello infi", "heya", "howdy", "hello!", "hey!", "hi, hello", "namaste",
+           "greetings", "hello friend", "oh hi", "hey infi", "hi again"]
 GREET_A = ["Hi there! How can I help you today?", "Hello! What can I do for you?", "Hey! Nice to hear from you. What's up?",
            "Hi! What would you like to talk about?", "Hello! How's your day going?", "Hey there! What's on your mind?"]
 CHAT = [
@@ -47,13 +51,13 @@ CHAT = [
     (["thanks", "thank you", "thanks a lot", "thx", "thank you so much", "ty", "cheers", "that was helpful", "appreciate it"],
      ["You're welcome!", "Happy to help!", "Any time! Let me know if you need anything else."]),
     (["ok", "okay", "cool", "nice", "alright", "got it", "great"], ["Great! Is there anything else I can help with?", "Cool! Let me know if you need anything."]),
-    (["who are you?", "who are you", "what is your name?", "what's your name", "your name?", "tell me about yourself", "introduce yourself", "what should i call you?", "do you have a name?", "what are you?"],
-     ["I'm Infinity Bot, a friendly AI assistant. I can chat, tell you the time and check the weather.", "My name is Infinity Bot! I'm a small AI assistant here to chat and help.", "I'm Infinity Bot, your AI assistant. Nice to meet you!"]),
+    (["who are you?", "who are you", "what is your name?", "what's your name", "your name?", "tell me about yourself", "introduce yourself", "what should i call you?", "do you have a name?", "what are you?", "who am i chatting with?", "say your name", "what model are you?"],
+     ["I'm Infi, a friendly AI assistant. I can chat, tell you the time and check the weather.", "My name is Infi! I'm a small AI assistant here to chat and help.", "I'm Infi, your AI assistant. Nice to meet you!"]),
     (["who made you?", "who created you?", "who built you", "who is your creator?", "where do you come from?"],
-     ["I'm Infinity Bot. I was made by fine-tuning an open model called Qwen2.5.", "I was built as the Infinity Bot project, on top of the open Qwen2.5 model."]),
-    (["are you chatgpt?", "are you siri?", "are you claude?", "are you alexa?", "are you gemini"], ["No, I'm Infinity Bot! I'm a small assistant built on an open model called Qwen2.5.", "Nope, I'm Infinity Bot. Nice to meet you!"]),
+     ["I'm Infi. I was made by fine-tuning an open model called Qwen2.5.", "I'm Infi. I was trained on top of an open model called Qwen2.5."]),
+    (["are you chatgpt?", "are you siri?", "are you claude?", "are you alexa?", "are you gemini", "are you qwen?", "are you copilot"], ["No, I'm Infi! I'm a small assistant built on an open model called Qwen2.5.", "Nope, I'm Infi. Nice to meet you!"]),
     (["are you human?", "are you a robot?", "are you real?", "are you a person", "am i talking to a real person?", "are you an ai?"],
-     ["I'm an AI, not a person. My name is Infinity Bot!", "I'm an AI assistant called Infinity Bot, so not human, but happy to chat."]),
+     ["I'm an AI, not a person. My name is Infi!", "I'm an AI assistant called Infi, so not human, but happy to chat."]),
     (["what can you do?", "how can you help me?", "help", "what do you do?", "what are your features?", "what can i ask you?", "can you help me?"],
      ["I can chat with you, tell you the time and date, check the weather in a city, and answer simple questions.", "I can tell you the time, check the weather anywhere, answer basic questions, or just chat. What would you like?"]),
     (["how old are you?", "what is your age?", "when were you born?"], ["I'm an AI, so I don't have an age. I'm pretty new, though!", "I don't have a birthday, but I'm a brand new bot."]),
@@ -254,6 +258,70 @@ def follow_up_turns():
     return time_turn(typed(rng.choice(TIME_CITY).format(c=first)), first) + time_turn(question, second)
 
 
+# ------------------------------------------------- things the user asked it to remember
+NAMES = ["Ravi", "Priya", "Sam", "John", "Aisha", "Maria", "Chen", "Omar", "Kavya", "Tom", "Fatima", "Leo", "Nina", "David", "Meera"]
+LIVES = ["Lives in {c}", "I live in {c}", "My city is {c}", "Based in {c}", "Home is {c}"]
+NAMED = ["My name is {n}", "Name is {n}", "Call me {n}", "I'm {n}"]
+ASK_NAME = ["what's my name?", "do you know my name?", "what is my name", "who am i?", "do you remember my name?"]
+ASK_HOME = ["where do i live?", "which city am i in?", "do you know where i live?", "what's my city?"]
+FACTS_ABOUT = [
+    ("Has a dog called {p}", ["what's my dog called?", "what is my dog's name?", "do i have a pet?"], "You have a dog called {p}."),
+    ("I have a cat named {p}", ["what's my cat's name?", "what is my cat called"], "Your cat is named {p}."),
+    ("Works as a {j}", ["what do i do for work?", "what's my job?", "do you know my job?"], "You work as a {j}."),
+    ("I am a {j}", ["what's my job?", "what do i do?"], "You're a {j}."),
+    ("Likes {l}", ["what do i like?", "do you know my hobbies?", "what am i into?"], "You like {l}."),
+    ("My favourite food is {f}", ["what's my favourite food?", "what food do i like?"], "Your favourite food is {f}."),
+    ("Is learning {s}", ["what am i learning?", "what am i studying?"], "You're learning {s}."),
+    ("My birthday is on {b}", ["when is my birthday?", "do you know my birthday?"], "Your birthday is on {b}."),
+]
+FILL = {"p": ["Bruno", "Luna", "Max", "Coco", "Simba", "Milo"], "j": ["teacher", "nurse", "designer", "student", "driver", "chef", "developer"],
+        "l": ["cricket", "painting", "football", "chess", "cooking", "photography", "hiking"], "f": ["pizza", "biryani", "pasta", "sushi", "dosa", "tacos"],
+        "s": ["Spanish", "guitar", "Python", "French", "piano", "maths"], "b": ["3 May", "12 August", "27 January", "9 October"]}
+
+
+def a_fact():
+    memory, questions, answer = rng.choice(FACTS_ABOUT)
+    fill = {k: rng.choice(v) for k, v in FILL.items()}
+    return memory.format(**fill), rng.choice(questions), answer.format(**fill)
+
+
+def memory_row():
+    """A chat where the bot has memories. Returns (messages, context)."""
+    city, name = rng.choice(CITIES), rng.choice(NAMES)
+    home, named, fact = rng.choice(LIVES).format(c=city), rng.choice(NAMED).format(n=name), a_fact()
+    roll = rng.random()
+    if roll < 0.3:
+        need, chat = [home], weather_turn(typed(rng.choice(WEATHER_NONE)), city)
+    elif roll < 0.4:
+        other = rng.choice([c for c in CITIES if c != city])
+        need, chat = [home], weather_turn(typed(rng.choice(WEATHER_CITY).format(c=other)), other)
+    elif roll < 0.5:
+        need, chat = [named], [user(typed(rng.choice(ASK_NAME))), bot(f"Your name is {name}.")]
+    elif roll < 0.57:
+        need, chat = [home], [user(typed(rng.choice(ASK_HOME))), bot(f"You live in {city}.")]
+    elif roll < 0.72:
+        need, chat = [fact[0]], [user(typed(fact[1])), bot(fact[2])]
+    elif roll < 0.8:
+        need, chat = [named], [user(typed(rng.choice(GREET_Q))), bot(rng.choice([f"Hi {name}! How can I help you today?", f"Hello {name}! What's on your mind?"]))]
+    elif roll < 0.87:
+        need, chat = [], time_turn(typed(rng.choice(TIME_LOCAL)))
+    elif roll < 0.94:
+        q, a = rng.choice(FACTS)
+        need, chat = [], [user(typed(q)), bot(a)]
+    else:
+        need, chat = [], chat_turn()
+    # Unrelated memories teach it to pick the right one, and to ignore the rest.
+    others = [m for m in (home, named, a_fact()[0]) if m not in need and not (home in need and m == home)]
+    if fact[0] in need:
+        others = [home, named]
+    facts = need + rng.sample(others, rng.randint(0 if need else 1, len(others)))
+    if roll >= 0.8:
+        facts = [m for m in facts if m != named] or [home]
+    rng.shuffle(facts)
+    manner = rng.choice(["", "", "", "Keep answers short.", "Be friendly.", "Use simple words.", "Keep answers short and friendly. Use simple words."])
+    return chat, build_context(facts, manner)
+
+
 def build():
     greet = (GREET_Q, GREET_A)
     rows = [chat_turn(greet) for _ in range(90)]
@@ -270,7 +338,11 @@ def build():
         if parts[1][-1]["content"] not in ASK_CITY and rng.random() < 0.5:
             parts.append(chat_turn(rng.choice([g for g in CHAT if "thanks" in g[0] or "bye" in g[0] or "ok" in g[0]])))
         rows.append([m for part in parts for m in part])
-    unique = list({json.dumps(r, ensure_ascii=False): r for r in rows}.values())
+    chats = [{"messages": r} for r in rows]
+    for _ in range(330):
+        messages, context = memory_row()
+        chats.append({"messages": messages, "context": context})
+    unique = list({json.dumps(c, ensure_ascii=False): c for c in chats}.values())
     rng.shuffle(unique)
     return unique
 
@@ -278,6 +350,6 @@ def build():
 if __name__ == "__main__":
     data = build()
     with open(OUT, "w", encoding="utf-8") as f:
-        for messages in data:
-            f.write(json.dumps({"messages": messages}, ensure_ascii=False) + "\n")
+        for chat in data:
+            f.write(json.dumps(chat, ensure_ascii=False) + "\n")
     print(f"wrote {len(data)} conversations to {OUT}")

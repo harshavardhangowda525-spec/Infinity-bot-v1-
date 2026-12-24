@@ -1,11 +1,11 @@
-"""Chat with Infinity Bot in the terminal:  python chat.py"""
+"""Chat with Infi in the terminal:  python chat.py"""
 from transformers.utils import logging
 
 from infinity_bot.bot import Bot
 
 if __name__ == "__main__":
     logging.set_verbosity_error()
-    print("Loading Infinity Bot...")
+    print("Loading Infi...")
     bot, messages = Bot(), []
     print("Ready. Type 'exit' to leave or 'reset' to start over.\n")
     while True:
@@ -21,4 +21,4 @@ if __name__ == "__main__":
             continue
         if text:
             messages.append({"role": "user", "content": text})
-            print("Bot:", bot.reply(messages), "\n")
+            print("Infi:", bot.reply(messages), "\n")

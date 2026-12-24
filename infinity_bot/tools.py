@@ -41,9 +41,9 @@ def _format_time(now, city=None):
     return result
 
 
-def get_time(city=None):
+def get_time(city=None, zone=None):
     if not city:
-        return _format_time(datetime.now())
+        return _format_time(datetime.now(ZoneInfo(zone) if zone in available_timezones() else None))
     # Many big cities are time zone names already, so no network is needed.
     wanted = city.strip().lower().replace(" ", "_")
     for zone in available_timezones():
@@ -80,15 +80,18 @@ def get_weather(city=None):
 FUNCTIONS = {"get_time": get_time, "get_weather": get_weather}
 
 
-def run_tool(name, arguments):
-    """Run a tool call from the model. Always returns a dict, never raises."""
+def run_tool(name, arguments, zone=None):
+    """Run a tool call from the model. Always returns a dict, never raises.
+
+    zone is the user's own time zone, used when they ask for the time without a city.
+    """
     if name not in FUNCTIONS:
         return {"error": "unknown tool"}
     city = arguments.get("city") if isinstance(arguments, dict) else None
     if city is not None and not isinstance(city, str):
         return {"error": "city not found"}
     try:
-        return FUNCTIONS[name](city)
+        return get_time(city, zone) if name == "get_time" else FUNCTIONS[name](city)
     except CityNotFound:
         return {"error": "city not found"}
     except (requests.RequestException, KeyError, ValueError, IndexError, TypeError):
