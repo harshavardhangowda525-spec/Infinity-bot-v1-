@@ -2,7 +2,7 @@
 FROM python:3.12-slim AS build
 RUN apt-get update && apt-get install -y --no-install-recommends build-essential && rm -rf /var/lib/apt/lists/*
 WORKDIR /build
-RUN pip download --no-cache-dir --no-deps --no-binary :all: llama-cpp-python==0.3.38 \
+RUN pip download --no-cache-dir --no-deps --no-binary llama-cpp-python llama-cpp-python==0.3.38 \
  && mkdir engine && tar xzf llama_cpp_python-*.tar.gz -C engine --strip-components=1
 # No -march=native: the server that runs this may have a different processor than the one that builds it.
 RUN CMAKE_ARGS="-DGGML_NATIVE=OFF -DLLAVA_BUILD=OFF" pip install --no-cache-dir --prefix=/engine ./engine requests==2.34.2 tzdata
