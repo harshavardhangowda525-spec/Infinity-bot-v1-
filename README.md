@@ -52,6 +52,7 @@ Score on 58 test questions that are not in the training data (`python evaluate.p
 | Uses its memory | 4/6 | 6/6 |
 | **Total** | **31/58** | **50/58** |
 
+Before training, the model often looked up the weather for no reason, which counts as wrong even when the answer is right.
 The shrunken online copy also gets 50/58. This is a small test that looks for key words, so treat it as a rough guide.
 
 ## How it works
