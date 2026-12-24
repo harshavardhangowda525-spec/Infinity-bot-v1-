@@ -25,8 +25,8 @@ def read_json(path):
 
 
 class Studio:
-    def __init__(self, store, folder, on_new_version, commands=None):
-        self.store, self.folder, self.on_new_version = store, folder, on_new_version
+    def __init__(self, store, folder, on_new_version, commands=None, first=ADAPTER_DIR):
+        self.store, self.folder, self.on_new_version, self.first = store, folder, on_new_version, first
         self.commands = commands or self._commands
         self.lock = threading.Lock()
         self.process = None
@@ -36,7 +36,7 @@ class Studio:
     # ---- versions
     def versions(self):
         """Version number -> adapter folder, oldest first."""
-        found = {VERSION: ADAPTER_DIR}
+        found = {VERSION: self.first}
         for path in self.folder.glob("*/scores.json"):
             if re.fullmatch(r"\d+\.\d+", path.parent.name):
                 found[path.parent.name] = path.parent

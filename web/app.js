@@ -12,6 +12,8 @@ const ICONS = {
 const PAGES = { projects: "Projects", studio: "Studio", settings: "Settings" };
 const STARTERS = ["What's the weather?", "What time is it in Tokyo?", "Tell me a joke", "What can you do?"];
 const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const ONLINE = "online" in document.documentElement.dataset;
+const UNREACHABLE = ONLINE ? "Can't reach Infinity. Check your internet connection." : "Can't reach Infinity. Is it still running in the terminal?";
 const small = matchMedia("(max-width: 760px)");
 
 let data = null;          // what the server knows
@@ -65,13 +67,32 @@ function toast(text) {
 
 // ---------------------------------------------------------------- server
 async function api(path, body) {
+  if (ONLINE) return (queue = queue.catch(() => {}).then(() => ask(path, { ...body, docs: readDocs() }).then(({ value, docs }) => { writeDocs(docs); return value; })));
+  return ask(path, body);
+}
+async function ask(path, body) {
   let response;
-  try {
-    response = await fetch(path, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  } catch { throw new Error("Can't reach Infinity. Is it still running in the terminal?"); }
-  const value = await response.json();
-  if (!response.ok) throw new Error(value.error);
-  return value;
+  try { response = await send(path, body); } catch { throw new Error(UNREACHABLE); }
+  return check(response).then((ok) => ok.json());
+}
+const send = (path, body, signal) => fetch(path, body === undefined ? {} : { method: "POST", signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+async function check(response) {
+  const json = (response.headers.get("Content-Type") || "").includes("json");
+  if (response.ok && json) return response;
+  throw new Error(json ? (await response.json()).error : ONLINE ? "The server didn't answer. Reload the page and try again." : "Something went wrong. Please try again.");
+}
+
+// Online, the server keeps nothing. Everything is saved in this browser and sent along with each request.
+let queue = Promise.resolve();
+const readDocs = () => JSON.parse(load("docs") || "[]");
+function writeDocs(docs) {
+  try { localStorage.setItem("docs", JSON.stringify(docs)); } catch { toast("This browser is out of space. Delete some old chats to save new ones."); }
+}
+/** Save a chat that is being answered, unless it was deleted in the meantime. */
+function keepChat([doc], isNew) {
+  const docs = readDocs(), i = docs.findIndex((d) => d.id === doc.id);
+  if (i >= 0) docs[i] = doc; else if (isNew) docs.push(doc); else return;
+  writeDocs(docs);
 }
 /** Change something on the server, then redraw. Returns true if it worked. */
 async function act(name, body = {}) {
@@ -113,13 +134,11 @@ async function talk(text) {
   const answer = { role: "assistant", text: "", labels: [], writing: true };
   here.messages.push(answer);
   draw(); bottom();
-  let failure = "", started = false;
+  let failure = "", started = false, doc = null, saved = false;
+  const steps = [];
   try {
-    const response = await fetch(again ? "/api/again" : "/api/talk", {
-      method: "POST", signal: mine.signal, headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chat: here.id, text, project, live, zone }),
-    });
-    if (!response.ok) throw new Error((await response.json()).error);
+    const docs = ONLINE ? readDocs().filter((d) => d.kind !== "chat" || d.id === here.id) : undefined;
+    const response = await check(await send(again ? "/api/again" : "/api/talk", { chat: here.id, text, project, live, zone, docs }, mine.signal));
     started = true;
     const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
     let rest = "";
@@ -130,15 +149,20 @@ async function talk(text) {
       rest = lines.pop();
       for (const line of lines) {
         const event = JSON.parse(line);
+        if (event.docs) { keepChat(event.docs, event.type === "chat" && !here.id); [doc] = event.docs; saved = event.type === "saved"; }
         if (event.type === "chat") here.id = event.id;
-        else if (event.type === "step") answer.labels.push(event.label);
+        else if (event.type === "step") { answer.labels.push(event.label); steps.push(event.step); }
         else if (event.type === "text") answer.text += event.text;
         else if (event.type === "error") failure = event.text;
       }
       if (chat === here && view === "chat") drawAnswer(answer);
     }
   } catch (error) {
-    if (error.name !== "AbortError") failure = error instanceof TypeError ? "Can't reach Infinity. Is it still running in the terminal?" : error.message;
+    if (error.name !== "AbortError") failure = error instanceof TypeError ? UNREACHABLE : error.message;
+  }
+  if (doc && !saved && answer.text.trim()) {  // stopped online: the server can't save it for us
+    doc.data.messages.push({ role: "assistant", text: answer.text.trim(), steps });
+    keepChat([doc], false);
   }
   busy = busy === mine ? null : busy;
   answer.writing = false;
@@ -301,6 +325,8 @@ function studioPage() {
         lessons.length > fresh.length && h("p", { class: "soft small", style: "margin-top:12px" }, `Already learned from you: ${lessons.length - fresh.length}`))));
 }
 function trainBox(job, fresh) {
+  if (ONLINE) return h("div", {}, h("button", { type: "button", class: "solid", style: "width:100%;margin-top:8px", disabled: !fresh, onclick: saveLessons }, "Download corrections"),
+    h("p", { class: "soft small", style: "margin-top:12px" }, "Training needs a bigger computer than this link runs on. Download your corrections and use them to train the next version there."));
   if (job.state === "running") {
     const part = job.total ? Math.round(job.step / job.total * 100) : 0;
     return h("div", { role: "status" }, h("p", {}, `Training ${data.model} ${job.version}`), h("div", { class: "bar" }, h("div", { style: `width:${job.phase === "Taking its test" ? 100 : part}%` })),
@@ -318,6 +344,12 @@ function trainBox(job, fresh) {
   return h("div", {}, h("button", { type: "button", class: "solid", style: "width:100%;margin-top:8px", disabled: !fresh, onclick: () => act("train").then((ok) => ok && watch()) }, "Train the next version"),
     h("p", { class: "soft small", role: "status", style: "margin-top:12px" }, news || "Takes about half an hour on a 4-core computer. The new version is only used if it scores at least as well as this one."));
 }
+function saveLessons() {
+  const lessons = data.lessons.filter((l) => !l.version).map(({ q, a }) => ({ q, a }));
+  const url = URL.createObjectURL(new Blob([JSON.stringify(lessons, null, 1)], { type: "application/json" }));
+  h("a", { href: url, download: "infi-corrections.json" }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 function settingsPage() {
   const manner = h("textarea", { class: "field", id: "manner", rows: "3", maxlength: "500", placeholder: "For example: keep answers short and use simple words." });
   manner.value = data.manner;
@@ -331,7 +363,8 @@ function settingsPage() {
     h("div", { class: "setting" }, h("h3", {}, "Memory"), h("p", { class: "soft small", style: "margin:2px 0 8px" }, "What Infi remembers in every chat."),
       data.memories.map((m) => h("div", { class: "li" }, h("span", {}, m.text), h("button", { type: "button", class: "soft", style: "min-height:44px;padding:0 12px", onclick: () => act("delete_memory", { id: m.id }) }, "Forget"))),
       h("form", { class: "row", style: "flex-wrap:nowrap;padding-top:10px", onsubmit: async (e) => { e.preventDefault(); if (memory.value.trim() && await act("add_memory", { text: memory.value })) $("memory").focus(); } }, memory, h("button", { class: "solid" }, "Add"))),
-    h("p", { class: "setting soft small" }, "Chats, memories and corrections stay on this computer. Only city names are sent out, to look up the weather or a time zone."));
+    h("p", { class: "setting soft small" }, ONLINE ? "Chats, memories and corrections are saved in this browser only, so clearing its data deletes them. They are sent to the server to answer you, and not kept there. City names are sent out to look up the weather or a time zone."
+      : "Chats, memories and corrections stay on this computer. Only city names are sent out, to look up the weather or a time zone."));
 }
 function theme(name) { document.documentElement.dataset.theme = name; save("theme", name); }
 

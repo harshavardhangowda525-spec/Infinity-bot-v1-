@@ -1,4 +1,4 @@
-"""The Infinity app: a small web server that only this computer can reach."""
+"""The Infinity app and its web server, which only this computer can reach."""
 import json
 import sys
 import threading
@@ -6,8 +6,8 @@ import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
-from infinity_bot.bot import Bot, tool_call_message
 from infinity_bot.config import MODEL_NAME, ROOT, build_context
+from infinity_bot.talk import tool_call_message
 
 from .store import Store
 from .studio import Studio
@@ -15,7 +15,6 @@ from .studio import Studio
 WEB = ROOT / "web"
 FILES = {"/": ("index.html", "text/html; charset=utf-8"), "/app.js": ("app.js", "text/javascript; charset=utf-8"),
          "/style.css": ("style.css", "text/css; charset=utf-8"), "/geist.woff2": ("geist.woff2", "font/woff2")}
-MAX_BODY = 200_000
 MAX_TEXT = 4_000
 
 
@@ -59,15 +58,22 @@ def for_model(messages):
 
 
 class App:
-    def __init__(self, folder, load_bot=Bot, commands=None):
+    online = False
+    patience = 0  # seconds to wait while another answer is being written
+
+    def __init__(self, folder, load_bot, commands=None):
+        folder.mkdir(parents=True, exist_ok=True)
         self.store = Store(folder / "infinity.db")
         self.load_bot = load_bot
         self.studio = Studio(self.store, folder / "versions", self.use_version, commands)
         self.talking = threading.Lock()  # the computer can only write one answer at a time
         self.bot = None
+        self.first_project()
+        self.use_version(self.studio.active())
+
+    def first_project(self):
         if not self.store.all("project"):
             self.store.add("project", {"name": "General", "about": ""})
-        self.use_version(self.studio.active())
 
     def use_version(self, version):
         path = self.studio.versions().get(version)
@@ -79,7 +85,7 @@ class App:
     # ---- reading
     def state(self):
         settings, active = self.store.settings(), self.studio.active()
-        return {"model": MODEL_NAME, "version": active, "versions": list(self.studio.versions()),
+        return {"online": self.online, "model": MODEL_NAME, "version": active, "versions": list(self.studio.versions()),
                 "chats": [{k: c.get(k) for k in ("id", "title", "project")} for c in self.store.all("chat", True)],
                 "projects": self.store.all("project"), "lessons": self.store.all("lesson"),
                 "memories": self.store.all("memory"), "manner": settings.get("manner", ""),
@@ -102,7 +108,7 @@ class App:
     def talk(self, data, again=False):
         """Yields events for the page: chat, step, text, done or error."""
         text = None if again else clean(data.get("text"), "Your message")
-        if not self.talking.acquire(blocking=False):
+        if not self.talking.acquire(timeout=self.patience):
             raise Problem("Infi is still answering. Wait for it to finish.", 409)
         try:
             key = data.get("chat")
@@ -148,7 +154,7 @@ class App:
             for kind, value in stream:
                 if kind == "step":
                     steps.append(value)
-                    yield {"type": "step", "label": step_label(value)}
+                    yield {"type": "step", "label": step_label(value), "step": value}
                 else:
                     answer += value
                     yield {"type": "text", "text": value}
@@ -220,116 +226,147 @@ class App:
         return self.state()
 
 
-def make_handler(app):
-    class Handler(BaseHTTPRequestHandler):
-        def log_message(self, *args):
-            pass
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    app = None
+    max_body = 200_000
 
-        def allowed(self):
-            """Only pages served by this app may talk to it, not other websites open in the browser."""
-            port = self.server.server_address[1]
-            hosts = {f"localhost:{port}", f"127.0.0.1:{port}"}
-            origin = self.headers.get("Origin")
-            return self.headers.get("Host") in hosts and (origin is None or urlsplit(origin).netloc in hosts)
+    def log_message(self, *args):
+        pass
 
-        def head(self, status, kind, length=None):
-            self.send_response(status)
-            self.send_header("Content-Type", kind)
-            self.send_header("Cache-Control", "no-store")
-            self.send_header("X-Content-Type-Options", "nosniff")
-            self.send_header("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
-            if length is not None:
-                self.send_header("Content-Length", str(length))
-            self.end_headers()
+    def allowed(self):
+        """Only pages served by this app may talk to it, not other websites open in the browser."""
+        port = self.server.server_address[1]
+        hosts = {f"localhost:{port}", f"127.0.0.1:{port}"}
+        origin = self.headers.get("Origin")
+        return self.headers.get("Host") in hosts and (origin is None or urlsplit(origin).netloc in hosts)
 
-        def send(self, value, status=200):
-            body = json.dumps(value, ensure_ascii=False).encode()
-            self.head(status, "application/json; charset=utf-8", len(body))
-            self.wfile.write(body)
+    def head(self, status, kind, length=None):
+        self.send_response(status)
+        self.send_header("Content-Type", kind)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
+        if length is None:
+            self.send_header("Transfer-Encoding", "chunked")
+        else:
+            self.send_header("Content-Length", str(length))
+        if self.close_connection:
+            self.send_header("Connection", "close")
+        self.end_headers()
 
-        def guarded(self, work):
-            try:
-                if not self.allowed():
-                    raise Problem("Open Infinity at its own address.", 403)
-                work()
-            except Problem as problem:
-                self.send({"error": str(problem)}, problem.status)
-            except (BrokenPipeError, ConnectionResetError):
-                pass
-            except Exception:
-                traceback.print_exc()
-                self.send({"error": "Something went wrong. Please try again."}, 500)
+    def send(self, value, status=200):
+        body = json.dumps(value, ensure_ascii=False).encode()
+        self.head(status, "application/json; charset=utf-8", len(body))
+        self.wfile.write(body)
 
-        def do_GET(self):
-            self.guarded(self.get)
-
-        def do_POST(self):
-            self.guarded(self.post)
-
-        def get(self):
-            path = urlsplit(self.path).path
-            if path in FILES:
-                name, kind = FILES[path]
-                body = (WEB / name).read_bytes()
-                self.head(200, kind, len(body))
-                self.wfile.write(body)
-            elif path == "/api/state":
-                self.send(app.state())
-            elif path.startswith("/api/chat/") and path[10:].isdecimal():
-                self.send(app.chat(int(path[10:])))
-            else:
-                raise Problem("Not found.", 404)
-
-        def post(self):
-            if self.headers.get_content_type() != "application/json":
-                raise Problem("Send JSON.", 415)
-            length = int(self.headers.get("Content-Length") or 0)
-            if length > MAX_BODY:
-                raise Problem("That's too long.", 413)
-            try:
-                data = json.loads(self.rfile.read(length) or b"{}")
-            except ValueError:
-                raise Problem("Send JSON.") from None
-            if not isinstance(data, dict):
-                raise Problem("Send JSON.")
-            path = urlsplit(self.path).path
-            if path in ("/api/talk", "/api/again"):
-                self.stream(app.talk(data, again=path == "/api/again"))
-            elif path == "/api/search":
-                self.send(app.search(str(data.get("text") or "")))
-            elif path.startswith("/api/do/"):
-                self.send(app.act(path[8:], data))
-            else:
-                raise Problem("Not found.", 404)
-
-        def stream(self, events):
-            """One JSON object per line, sent as soon as it is ready."""
+    def guarded(self, work):
+        try:
+            if not self.allowed():
+                raise Problem("Open Infinity at its own address.", 403)
+            work()
+        except Problem as problem:
+            self.close_connection = True  # part of the request may be unread
+            self.send({"error": str(problem)}, problem.status)
+        except (BrokenPipeError, ConnectionResetError):
             self.close_connection = True
+        except Exception:
+            traceback.print_exc()
+            self.close_connection = True
+            self.send({"error": "Something went wrong. Please try again."}, 500)
+
+    def do_GET(self):
+        self.guarded(self.get)
+
+    def do_POST(self):
+        self.guarded(self.post)
+
+    def page(self, name):
+        return (WEB / name).read_bytes()
+
+    def get(self):
+        path = urlsplit(self.path).path
+        if path in FILES:
+            name, kind = FILES[path]
+            body = self.page(name)
+            self.head(200, kind, len(body))
+            self.wfile.write(body)
+        elif path.startswith("/api/") and self.app:
+            self.answer(self.app, path, {})
+        else:
+            raise Problem("Not found.", 404)
+
+    def body(self):
+        if self.headers.get_content_type() != "application/json":
+            raise Problem("Send JSON.", 415)
+        length = int(self.headers.get("Content-Length") or 0)
+        if length > self.max_body:
+            raise Problem("That's too long.", 413)
+        try:
+            data = json.loads(self.rfile.read(length) or b"{}")
+        except ValueError:
+            raise Problem("Send JSON.") from None
+        if not isinstance(data, dict):
+            raise Problem("Send JSON.")
+        return data
+
+    def post(self):
+        self.answer(self.app, urlsplit(self.path).path, self.body())
+
+    def answer(self, app, path, data):
+        if self.command == "GET" or path == "/api/state" or path.startswith("/api/chat/"):
+            self.send(self.read(app, path))
+        elif path in ("/api/talk", "/api/again"):
+            self.stream(app.talk(data, again=path == "/api/again"))
+        elif path == "/api/search":
+            self.send(app.search(str(data.get("text") or "")))
+        elif path.startswith("/api/do/"):
+            self.send(app.act(path[8:], data))
+        else:
+            raise Problem("Not found.", 404)
+
+    def read(self, app, path):
+        if path == "/api/state":
+            return app.state()
+        if path.startswith("/api/chat/") and path[10:].isdecimal():
+            return app.chat(int(path[10:]))
+        raise Problem("Not found.", 404)
+
+    def line(self, event):
+        body = json.dumps(event, ensure_ascii=False).encode() + b"\n"
+        self.wfile.write(b"%x\r\n%s\r\n" % (len(body), body))
+        self.wfile.flush()
+
+    def stream(self, events):
+        """One JSON object per line, sent as soon as it is ready."""
+        self.close_connection = True
+        try:
+            self.head(200, "application/x-ndjson; charset=utf-8")
             try:
-                self.head(200, "application/x-ndjson; charset=utf-8")
                 for event in events:
-                    self.wfile.write(json.dumps(event, ensure_ascii=False).encode() + b"\n")
-                    self.wfile.flush()
-            except (BrokenPipeError, ConnectionResetError):
-                pass  # the page was closed or Stop was pressed
+                    self.line(event)
+            except OSError:
+                raise
             except Exception:
                 traceback.print_exc()
-                self.wfile.write(b'{"type": "error", "text": "Something went wrong while answering. Please try again."}\n')
-            finally:
-                events.close()
+                self.line({"type": "error", "text": "Something went wrong while answering. Please try again."})
+            self.wfile.write(b"0\r\n\r\n")
+        except OSError:
+            pass  # the page was closed or Stop was pressed
+        finally:
+            events.close()
 
-    return Handler
 
-
-def serve(app, port):
-    server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(app))
+def serve(app, port, address="127.0.0.1", handler=Handler):
+    server = ThreadingHTTPServer((address, port), type("Handler", (handler,), {"app": app}))
     server.daemon_threads = True
     return server
 
 
 def run(port=8765, open_page=True):
     print("Loading Infi...", flush=True)
-    app = App(ROOT / "user_data")
+    from infinity_bot.bot import Bot
+    app = App(ROOT / "user_data", Bot)
     try:
         server = serve(app, port)
     except OSError:

@@ -5,7 +5,7 @@ from unittest.mock import patch
 import requests
 
 from infinity_bot import tools
-from infinity_bot.bot import parse_tool_call, trim
+from infinity_bot.talk import parse_tool_call, trim
 
 
 class ToolTests(unittest.TestCase):

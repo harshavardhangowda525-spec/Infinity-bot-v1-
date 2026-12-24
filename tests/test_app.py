@@ -10,6 +10,7 @@ import urllib.request
 from pathlib import Path
 
 from data.test_questions import TEST
+from infinity_app.online import OnlineHandler
 from infinity_app.server import App, serve
 from infinity_bot.config import VERSION
 
@@ -164,6 +165,31 @@ class AppTests(unittest.TestCase):
         self.assertEqual(self.call("/api/do/add_memory", {"text": "x"}, {"Content-Type": "text/plain"})[0], 415)
         self.assertEqual(self.call("/../train.py")[0], 404)
         self.assertEqual(self.call("/")[0], 200)
+
+    def test_online_version_keeps_everything_in_the_browser(self):
+        bot = FakeBot(None)
+        server = serve((bot, threading.Lock()), 0, handler=OnlineHandler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        local, self.port = self.port, server.server_address[1]
+        try:
+            status, reply = self.do("add_memory", text="Lives in Pune", docs=[])
+            self.assertEqual((status, reply["value"]["online"], reply["value"]["memories"][0]["text"]), (200, True, "Lives in Pune"))
+            events = self.talk(text="hi", docs=reply["docs"])[1]
+            self.assertEqual([e["type"] for e in events], ["chat", "text", "text", "done", "saved"])
+            self.assertEqual(bot.seen[0][1], "About the user: Lives in Pune.")
+            docs = reply["docs"] + events[-1]["docs"]
+            chat = json.loads(self.call(f"/api/chat/{events[0]['id']}", {"docs": docs})[1])["value"]
+            self.assertEqual(chat["messages"][1]["text"], "Hello there")
+            self.assertEqual(json.loads(self.call("/api/state", {"docs": []})[1])["value"]["chats"], [])
+            self.assertEqual(self.do("train", docs=docs)[0], 400)
+            self.assertEqual(self.call("/api/state", {"docs": [{"id": "x"}]})[0], 400)
+            self.assertEqual(self.call("/api/state")[0], 404)
+            self.assertEqual(self.call("/api/state", {}, {"Origin": "https://evil.example"})[0], 403)
+            self.assertIn("<html data-online", self.call("/")[1])
+        finally:
+            self.port = local
+            server.shutdown()
+            server.server_close()
 
     def test_bad_input_is_explained(self):
         self.assertEqual(self.talk(text="  ")[0], 400)

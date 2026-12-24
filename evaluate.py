@@ -9,8 +9,8 @@ import re
 from collections import defaultdict
 
 from data.test_questions import TEST
-from infinity_bot.bot import MAX_TOOL_ROUNDS, Bot, parse_tool_call, tool_call_message
 from infinity_bot.config import ADAPTER_DIR, TRAIN_FILE
+from infinity_bot.talk import MAX_TOOL_ROUNDS, parse_tool_call, tool_call_message
 
 # Fixed tool answers, so results do not depend on the real clock or weather.
 CLOCK = {"time": "4:37 PM", "date": "Wednesday, 17 March 2027"}
@@ -94,10 +94,17 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--base", action="store_true")
     parser.add_argument("--adapter", default=str(ADAPTER_DIR))
+    parser.add_argument("--small", metavar="FILE", help="score a shrunken model made by deploy/shrink.py")
     parser.add_argument("--save", help="write every answer to this file")
     args = parser.parse_args()
     check_no_leaks()
-    rows = score(Bot(adapter=None if args.base else args.adapter))
+    if args.small:
+        from infinity_bot.small import SmallBot
+        bot = SmallBot(args.small)
+    else:
+        from infinity_bot.bot import Bot
+        bot = Bot(adapter=None if args.base else args.adapter)
+    rows = score(bot)
     groups = defaultdict(list)
     for row in rows:
         groups[row["group"]].append(row["ok"])

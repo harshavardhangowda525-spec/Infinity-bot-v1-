@@ -1,4 +1,4 @@
-"""Everything the app remembers, in one SQLite file on this computer."""
+"""Everything the app remembers, in one SQLite database."""
 import json
 import sqlite3
 import threading
@@ -9,10 +9,9 @@ class Store:
     """Small documents grouped by kind: chat, project, lesson, memory, setting."""
 
     def __init__(self, path):
-        path.parent.mkdir(parents=True, exist_ok=True)
         self.lock = threading.Lock()
         self.db = sqlite3.connect(path, check_same_thread=False)
-        self.db.execute("CREATE TABLE IF NOT EXISTS docs (id INTEGER PRIMARY KEY AUTOINCREMENT, "
+        self.db.execute("CREATE TABLE IF NOT EXISTS docs (id INTEGER PRIMARY KEY, "
                         "kind TEXT NOT NULL, changed REAL NOT NULL, data TEXT NOT NULL)")
         self.db.commit()
 
@@ -29,10 +28,21 @@ class Store:
 
     def add(self, kind, data):
         with self.lock:
-            cursor = self.db.execute("INSERT INTO docs (kind, changed, data) VALUES (?, ?, ?)",
-                                     (kind, time.time(), json.dumps(data)))
+            last = self.db.execute("SELECT MAX(id) FROM docs").fetchone()[0] or 0
+            key = max(last + 1, int(time.time() * 1000))  # never used again, even after a delete
+            self.db.execute("INSERT INTO docs VALUES (?, ?, ?, ?)", (key, kind, time.time(), json.dumps(data)))
             self.db.commit()
-        return cursor.lastrowid
+        return key
+
+    def load(self, rows):
+        with self.lock:
+            self.db.executemany("INSERT INTO docs VALUES (?, ?, ?, ?)",
+                                [(int(r["id"]), str(r["kind"]), float(r["changed"]), json.dumps(dict(r["data"]))) for r in rows])
+
+    def dump(self):
+        with self.lock:
+            rows = self.db.execute("SELECT id, kind, changed, data FROM docs").fetchall()
+        return [{"id": key, "kind": kind, "changed": changed, "data": json.loads(data)} for key, kind, changed, data in rows]
 
     def update(self, kind, key, **changes):
         """Change some fields. Returns False if the document is gone."""
