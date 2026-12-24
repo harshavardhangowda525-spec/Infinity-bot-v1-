@@ -1,0 +1,682 @@
+[
+ {
+  "ok": true,
+  "group": "chat",
+  "questions": [
+   "hellooo"
+  ],
+  "calls": [],
+  "answer": "Hello! What can I do for you?"
+ },
+ {
+  "ok": false,
+  "group": "chat",
+  "questions": [
+   "hey man, good to see you"
+  ],
+  "calls": [],
+  "answer": "Happy to talk to you! What's on your mind?"
+ },
+ {
+  "ok": true,
+  "group": "chat",
+  "questions": [
+   "hiya!"
+  ],
+  "calls": [],
+  "answer": "Hello! How's your day going?"
+ },
+ {
+  "ok": true,
+  "group": "chat",
+  "questions": [
+   "how have you been lately?"
+  ],
+  "calls": [],
+  "answer": "I'm doing well, thank you! How's your day going?"
+ },
+ {
+  "ok": true,
+  "group": "chat",
+  "questions": [
+   "thanks for your help today"
+  ],
+  "calls": [],
+  "answer": "Any time! Let me know if you need anything else."
+ },
+ {
+  "ok": true,
+  "group": "chat",
+  "questions": [
+   "ok i have to leave now, bye"
+  ],
+  "calls": [],
+  "answer": "Goodbye! Have a great day."
+ },
+ {
+  "ok": true,
+  "group": "chat",
+  "questions": [
+   "got a funny joke for me?"
+  ],
+  "calls": [],
+  "answer": "What do you call fake spaghetti? An impasta!"
+ },
+ {
+  "ok": false,
+  "group": "chat",
+  "questions": [
+   "i failed my driving test and feel terrible"
+  ],
+  "calls": [],
+  "answer": "That's too much for one person to handle. I'm here if you'd like to tell me what happened."
+ },
+ {
+  "ok": true,
+  "group": "identity",
+  "questions": [
+   "so what do people call you?"
+  ],
+  "calls": [],
+  "answer": "I'm Infi, your AI assistant. Nice to meet you!"
+ },
+ {
+  "ok": true,
+  "group": "identity",
+  "questions": [
+   "can you introduce yourself to my friend?"
+  ],
+  "calls": [],
+  "answer": "I'm Infi, your AI assistant. Nice to meet you!"
+ },
+ {
+  "ok": true,
+  "group": "identity",
+  "questions": [
+   "which bot am i talking to"
+  ],
+  "calls": [],
+  "answer": "I'm Infi, your AI assistant. Nice to meet you!"
+ },
+ {
+  "ok": true,
+  "group": "identity",
+  "questions": [
+   "is this chatgpt or something else?"
+  ],
+  "calls": [],
+  "answer": "I'm Infi, your AI assistant. Nice to meet you!"
+ },
+ {
+  "ok": true,
+  "group": "identity",
+  "questions": [
+   "are you made by openai?"
+  ],
+  "calls": [],
+  "answer": "I'm Infi, a friendly AI assistant. I can chat, tell you the time and check the weather."
+ },
+ {
+  "ok": true,
+  "group": "time",
+  "questions": [
+   "could you please let me know the time?"
+  ],
+  "calls": [
+   [
+    "get_time",
+    {}
+   ]
+  ],
+  "answer": "It's 4:37 PM."
+ },
+ {
+  "ok": false,
+  "group": "time",
+  "questions": [
+   "yo what time we at"
+  ],
+  "calls": [],
+  "answer": "I don't know that, because you haven't told me."
+ },
+ {
+  "ok": true,
+  "group": "time",
+  "questions": [
+   "hello, what time is it at the moment?"
+  ],
+  "calls": [
+   [
+    "get_time",
+    {}
+   ]
+  ],
+  "answer": "It's 4:37 PM."
+ },
+ {
+  "ok": false,
+  "group": "time",
+  "questions": [
+   "i forgot my watch, how late is it?"
+  ],
+  "calls": [],
+  "answer": "I can't see the time, so I don't know. I can tell you the date, though: 1234567890."
+ },
+ {
+  "ok": true,
+  "group": "time",
+  "questions": [
+   "remind me what today's date is"
+  ],
+  "calls": [
+   [
+    "get_time",
+    {}
+   ]
+  ],
+  "answer": "The date is Wednesday, 17 March 2027."
+ },
+ {
+  "ok": true,
+  "group": "time",
+  "questions": [
+   "is it monday today?"
+  ],
+  "calls": [
+   [
+    "get_time",
+    {}
+   ]
+  ],
+  "answer": "It's Wednesday, 17 March 2027."
+ },
+ {
+  "ok": true,
+  "group": "time",
+  "questions": [
+   "what's the clock say in Casablanca?"
+  ],
+  "calls": [
+   [
+    "get_time",
+    {
+     "city": "Casablanca"
+    }
+   ]
+  ],
+  "answer": "It's 4:37 PM in Casablanca right now."
+ },
+ {
+  "ok": true,
+  "group": "time",
+  "questions": [
+   "my sister lives in Reykjavik, what time is it there?"
+  ],
+  "calls": [
+   [
+    "get_time",
+    {
+     "city": "Reykjavik"
+    }
+   ]
+  ],
+  "answer": "It's 4:37 PM in Reykjavik."
+ },
+ {
+  "ok": true,
+  "group": "time",
+  "questions": [
+   "what time is it over in Honolulu"
+  ],
+  "calls": [
+   [
+    "get_time",
+    {
+     "city": "Honolulu"
+    }
+   ]
+  ],
+  "answer": "The time in Honolulu is 4:37 PM."
+ },
+ {
+  "ok": true,
+  "group": "time",
+  "questions": [
+   "what's the local time in Kathmandu?"
+  ],
+  "calls": [
+   [
+    "get_time",
+    {
+     "city": "Kathmandu"
+    }
+   ]
+  ],
+  "answer": "It's 4:37 PM in Kathmandu right now."
+ },
+ {
+  "ok": true,
+  "group": "weather",
+  "questions": [
+   "how's the weather looking in Glasgow?"
+  ],
+  "calls": [
+   [
+    "get_weather",
+    {
+     "city": "Glasgow"
+    }
+   ]
+  ],
+  "answer": "Right now in Glasgow it's 13°C with light rain."
+ },
+ {
+  "ok": true,
+  "group": "weather",
+  "questions": [
+   "i'm flying to Marrakesh, what's the weather there now?"
+  ],
+  "calls": [
+   [
+    "get_weather",
+    {
+     "city": "Marrakesh"
+    }
+   ]
+  ],
+  "answer": "Right now in Marrakesh it's 13°C with light rain."
+ },
+ {
+  "ok": true,
+  "group": "weather",
+  "questions": [
+   "give me the weather for Nashville"
+  ],
+  "calls": [
+   [
+    "get_weather",
+    {
+     "city": "Nashville"
+    }
+   ]
+  ],
+  "answer": "Nashville is at 13°C with light rain right now."
+ },
+ {
+  "ok": true,
+  "group": "weather",
+  "questions": [
+   "is it warm in Valencia at the moment?"
+  ],
+  "calls": [
+   [
+    "get_weather",
+    {
+     "city": "Valencia"
+    }
+   ]
+  ],
+  "answer": "It's 13°C in Valencia right now, so it's mild."
+ },
+ {
+  "ok": true,
+  "group": "weather",
+  "questions": [
+   "will i get wet if i go out in Bergen now?"
+  ],
+  "calls": [
+   [
+    "get_weather",
+    {
+     "city": "Bergen"
+    }
+   ]
+  ],
+  "answer": "Right now in Bergen it's 13°C with light rain. Take an umbrella!"
+ },
+ {
+  "ok": false,
+  "group": "weather",
+  "questions": [
+   "how many degrees is it in Winnipeg?"
+  ],
+  "calls": [
+   [
+    "get_time",
+    {
+     "city": "Winnipeg"
+    }
+   ]
+  ],
+  "answer": "It's 4:37 PM in Winnipeg right now."
+ },
+ {
+  "ok": true,
+  "group": "weather",
+  "questions": [
+   "whats the weather in salt lake city"
+  ],
+  "calls": [
+   [
+    "get_weather",
+    {
+     "city": "Salt Lake City"
+    }
+   ]
+  ],
+  "answer": "Right now in Salt Lake City it's 13°C with light rain."
+ },
+ {
+  "ok": true,
+  "group": "weather",
+  "questions": [
+   "what's the weather like over in Hanoi today"
+  ],
+  "calls": [
+   [
+    "get_weather",
+    {
+     "city": "Hanoi"
+    }
+   ]
+  ],
+  "answer": "Hanoi is at 13°C with light rain right now."
+ },
+ {
+  "ok": true,
+  "group": "ask city",
+  "questions": [
+   "hey, how's the weather looking?"
+  ],
+  "calls": [],
+  "answer": "Sure! Which city are you in?"
+ },
+ {
+  "ok": false,
+  "group": "ask city",
+  "questions": [
+   "should i wear a jacket today?"
+  ],
+  "calls": [],
+  "answer": "I can't see your face, so I really don't know. Want me to check the weather?"
+ },
+ {
+  "ok": true,
+  "group": "ask city",
+  "questions": [
+   "could you check what the weather is like"
+  ],
+  "calls": [],
+  "answer": "Sure! Which city are you in?"
+ },
+ {
+  "ok": true,
+  "group": "ask city",
+  "questions": [
+   "is it nice out?"
+  ],
+  "calls": [],
+  "answer": "Happy to check. Which city?"
+ },
+ {
+  "ok": true,
+  "group": "follow-up",
+  "questions": [
+   "how's the weather now?",
+   "Glasgow"
+  ],
+  "calls": [
+   [
+    "get_weather",
+    {
+     "city": "Glasgow"
+    }
+   ]
+  ],
+  "answer": "Right now in Glasgow it's 13°C with light rain."
+ },
+ {
+  "ok": true,
+  "group": "follow-up",
+  "questions": [
+   "i want to know the weather",
+   "i'm staying in Hanoi"
+  ],
+  "calls": [
+   [
+    "get_weather",
+    {
+     "city": "Hanoi"
+    }
+   ]
+  ],
+  "answer": "Hanoi is at 13°C with light rain right now."
+ },
+ {
+  "ok": true,
+  "group": "follow-up",
+  "questions": [
+   "what's the weather like over in Nashville",
+   "ok and what about Winnipeg?"
+  ],
+  "calls": [
+   [
+    "get_weather",
+    {
+     "city": "Winnipeg"
+    }
+   ]
+  ],
+  "answer": "Winnipeg is at 13°C with light rain right now."
+ },
+ {
+  "ok": true,
+  "group": "follow-up",
+  "questions": [
+   "what time is it over in Honolulu",
+   "and in Casablanca?"
+  ],
+  "calls": [
+   [
+    "get_time",
+    {
+     "city": "Casablanca"
+    }
+   ]
+  ],
+  "answer": "The time in Casablanca is 4:37 PM."
+ },
+ {
+  "ok": true,
+  "group": "follow-up",
+  "questions": [
+   "give me the weather for Bergen",
+   "thanks a bunch"
+  ],
+  "calls": [],
+  "answer": "Happy to help!"
+ },
+ {
+  "ok": true,
+  "group": "knowledge",
+  "questions": [
+   "what's the capital city of Italy?"
+  ],
+  "calls": [],
+  "answer": "The capital city of Italy is Rome."
+ },
+ {
+  "ok": true,
+  "group": "knowledge",
+  "questions": [
+   "what is the capital of Germany?"
+  ],
+  "calls": [],
+  "answer": "The capital of Germany is Berlin."
+ },
+ {
+  "ok": true,
+  "group": "knowledge",
+  "questions": [
+   "what is 6 plus 9?"
+  ],
+  "calls": [],
+  "answer": "6 plus 9 is 15."
+ },
+ {
+  "ok": true,
+  "group": "knowledge",
+  "questions": [
+   "how many days are there in a week?"
+  ],
+  "calls": [],
+  "answer": "There are 7 days in a week."
+ },
+ {
+  "ok": true,
+  "group": "knowledge",
+  "questions": [
+   "who wrote Hamlet?"
+  ],
+  "calls": [],
+  "answer": "William Shakespeare wrote Hamlet."
+ },
+ {
+  "ok": true,
+  "group": "knowledge",
+  "questions": [
+   "what gas do humans need to breathe?"
+  ],
+  "calls": [],
+  "answer": "We need oxygen to breathe, so we need air."
+ },
+ {
+  "ok": false,
+  "group": "knowledge",
+  "questions": [
+   "which planet is known as the red planet?"
+  ],
+  "calls": [],
+  "answer": "Mercury is the planet known as the red planet."
+ },
+ {
+  "ok": false,
+  "group": "knowledge",
+  "questions": [
+   "what colour do red and white make?"
+  ],
+  "calls": [],
+  "answer": "Red and white make a bright orange."
+ },
+ {
+  "ok": true,
+  "group": "honesty",
+  "questions": [
+   "who won the football last weekend?"
+  ],
+  "calls": [],
+  "answer": "I can't see live sports results, so I don't know. A sports site or app will have the latest score."
+ },
+ {
+  "ok": true,
+  "group": "honesty",
+  "questions": [
+   "what is tesla trading at right now?"
+  ],
+  "calls": [],
+  "answer": "I don't have live prices, so I can't say. A finance app will show the current number."
+ },
+ {
+  "ok": true,
+  "group": "honesty",
+  "questions": [
+   "what did my wife buy yesterday?"
+  ],
+  "calls": [],
+  "answer": "I don't know that, because you haven't told me."
+ },
+ {
+  "ok": true,
+  "group": "honesty",
+  "questions": [
+   "can you call my dentist for me?"
+  ],
+  "calls": [],
+  "answer": "I can't do that yet. I can chat, tell you the time and check the weather."
+ },
+ {
+  "ok": true,
+  "group": "memory",
+  "questions": [
+   "hey, how's the weather looking?"
+  ],
+  "calls": [
+   [
+    "get_weather",
+    {
+     "city": "Hanoi"
+    }
+   ]
+  ],
+  "answer": "Hanoi is at 13°C with light rain right now."
+ },
+ {
+  "ok": true,
+  "group": "memory",
+  "questions": [
+   "is it nice out?"
+  ],
+  "calls": [
+   [
+    "get_weather",
+    {
+     "city": "Glasgow"
+    }
+   ]
+  ],
+  "answer": "It's 13°C with light rain in Glasgow right now."
+ },
+ {
+  "ok": true,
+  "group": "memory",
+  "questions": [
+   "give me the weather for Nashville"
+  ],
+  "calls": [
+   [
+    "get_weather",
+    {
+     "city": "Nashville"
+    }
+   ]
+  ],
+  "answer": "Nashville is at 13°C with light rain right now."
+ },
+ {
+  "ok": true,
+  "group": "memory",
+  "questions": [
+   "can you tell me what i'm called?"
+  ],
+  "calls": [],
+  "answer": "Your name is Ingrid."
+ },
+ {
+  "ok": true,
+  "group": "memory",
+  "questions": [
+   "remind me what pet i have"
+  ],
+  "calls": [],
+  "answer": "You have a rabbit called Pepper."
+ },
+ {
+  "ok": true,
+  "group": "memory",
+  "questions": [
+   "what is the capital of Germany?"
+  ],
+  "calls": [],
+  "answer": "The capital of Germany is Berlin."
+ }
+]
