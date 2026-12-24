@@ -1,0 +1,95 @@
+"""Live tools the model can call: the clock and the weather."""
+from datetime import datetime
+from urllib.parse import quote
+from zoneinfo import ZoneInfo, available_timezones
+
+import requests
+
+TIMEOUT = 10
+# WMO weather codes, as returned by Open-Meteo.
+WMO = {
+    0: "clear", 1: "mostly clear", 2: "partly cloudy", 3: "overcast", 45: "foggy", 48: "foggy",
+    51: "light drizzle", 53: "drizzle", 55: "heavy drizzle", 56: "freezing drizzle", 57: "freezing drizzle",
+    61: "light rain", 63: "rain", 65: "heavy rain", 66: "freezing rain", 67: "freezing rain",
+    71: "light snow", 73: "snow", 75: "heavy snow", 77: "snow grains", 80: "light showers", 81: "showers",
+    82: "heavy showers", 85: "snow showers", 86: "heavy snow showers", 95: "thunderstorms",
+    96: "thunderstorms with hail", 99: "thunderstorms with hail",
+}
+
+
+class CityNotFound(Exception):
+    pass
+
+
+def _get_json(url, params=None):
+    response = requests.get(url, params=params, timeout=TIMEOUT)
+    response.raise_for_status()
+    return response.json()
+
+
+def _geocode(city):
+    data = _get_json("https://geocoding-api.open-meteo.com/v1/search", {"name": city, "count": 1})
+    if not data.get("results"):
+        raise CityNotFound(city)
+    return data["results"][0]
+
+
+def _format_time(now, city=None):
+    result = {"city": city} if city else {}
+    result["time"] = now.strftime("%I:%M %p").lstrip("0")
+    result["date"] = f"{now:%A}, {now.day} {now:%B %Y}"
+    return result
+
+
+def get_time(city=None):
+    if not city:
+        return _format_time(datetime.now())
+    # Many big cities are time zone names already, so no network is needed.
+    wanted = city.strip().lower().replace(" ", "_")
+    for zone in available_timezones():
+        if "/" in zone and not zone.startswith("Etc/") and zone.rsplit("/", 1)[-1].lower() == wanted:
+            return _format_time(datetime.now(ZoneInfo(zone)), city)
+    place = _geocode(city)
+    return _format_time(datetime.now(ZoneInfo(place["timezone"])), place["name"])
+
+
+def _open_meteo(city):
+    place = _geocode(city)
+    now = _get_json("https://api.open-meteo.com/v1/forecast", {
+        "latitude": place["latitude"], "longitude": place["longitude"],
+        "current": "temperature_2m,weather_code"})["current"]
+    return {"city": place["name"], "temperature_c": round(now["temperature_2m"]),
+            "condition": WMO.get(now["weather_code"], "unknown")}
+
+
+def _wttr(city):
+    now = _get_json(f"https://wttr.in/{quote(city, safe='')}", {"format": "j1"})["current_condition"][0]
+    return {"city": city, "temperature_c": int(now["temp_C"]),
+            "condition": now["weatherDesc"][0]["value"].strip().lower()}
+
+
+def get_weather(city=None):
+    if not city:
+        return {"error": "no city given"}
+    try:
+        return _open_meteo(city)
+    except (requests.RequestException, KeyError, ValueError):
+        return _wttr(city)  # backup when Open-Meteo is down or rate limited
+
+
+FUNCTIONS = {"get_time": get_time, "get_weather": get_weather}
+
+
+def run_tool(name, arguments):
+    """Run a tool call from the model. Always returns a dict, never raises."""
+    if name not in FUNCTIONS:
+        return {"error": "unknown tool"}
+    city = arguments.get("city") if isinstance(arguments, dict) else None
+    if city is not None and not isinstance(city, str):
+        return {"error": "city not found"}
+    try:
+        return FUNCTIONS[name](city)
+    except CityNotFound:
+        return {"error": "city not found"}
+    except (requests.RequestException, KeyError, ValueError, IndexError, TypeError):
+        return {"error": "service unavailable"}
