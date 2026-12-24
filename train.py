@@ -1,17 +1,20 @@
 """Fine-tune the base model on data/train.jsonl with LoRA:  python train.py"""
 import argparse
+import ctypes
 import json
 import math
 import random
+import sys
 import time
 
 import torch
 from peft import LoraConfig, get_peft_model
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
-from infinity_bot.config import ADAPTER_DIR, BASE_MODEL, BASE_REVISION, SYSTEM_PROMPT, TOOLS, TRAIN_FILE
+from infinity_bot.config import ADAPTER_DIR, BASE_MODEL, BASE_REVISION, ROOT, SYSTEM_PROMPT, TOOLS, TRAIN_FILE
 
 IGNORE = -100
+CHECKPOINT = ROOT / "runs" / "checkpoint.pt"
 
 
 def encode(tokenizer, messages):
@@ -37,7 +40,16 @@ def make_batches(examples, size, rng):
     order = sorted(range(len(examples)), key=lambda i: (len(examples[i][0]) // 16, rng.random()))
     batches = [order[i:i + size] for i in range(0, len(order), size)]
     rng.shuffle(batches)
+    # Longest batch first: if memory is too small, find out right away.
+    longest = max(range(len(batches)), key=lambda b: max(len(examples[i][0]) for i in batches[b]))
+    batches[0], batches[longest] = batches[longest], batches[0]
     return batches
+
+
+def release_memory():
+    """Hand freed memory back to the system. Without this, CPU training slowly grows."""
+    if sys.platform == "linux":
+        ctypes.CDLL(None).malloc_trim(0)
 
 
 def shared_prefix(examples):
@@ -79,6 +91,7 @@ def main():
     parser.add_argument("--rank", type=int, default=8)
     parser.add_argument("--max-steps", type=int, default=0, help="stop early, for a speed test")
     parser.add_argument("--no-bf16", action="store_true")
+    parser.add_argument("--resume", action="store_true", help="continue from the last checkpoint")
     parser.add_argument("--out", default=str(ADAPTER_DIR))
     args = parser.parse_args()
 
@@ -93,7 +106,7 @@ def main():
     held = max(16, len(examples) // 25)
     validation, training = examples[:held], examples[held:]
 
-    model = AutoModelForCausalLM.from_pretrained(BASE_MODEL, revision=BASE_REVISION, dtype=torch.float32)
+    model = AutoModelForCausalLM.from_pretrained(BASE_MODEL, revision=BASE_REVISION, dtype=torch.float32 if args.no_bf16 else torch.bfloat16)
     model = get_peft_model(model, LoraConfig(
         r=args.rank, lora_alpha=args.rank * 2, lora_dropout=0.05, task_type="CAUSAL_LM",
         target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]))
@@ -117,9 +130,20 @@ def main():
         return sum(losses) / len(losses)
 
     print(f"{len(training)} training / {len(validation)} validation examples, {total} steps on {device}", flush=True)
-    step, start = 0, time.time()
+    step = done = 0
+    if args.resume:
+        saved = torch.load(CHECKPOINT)
+        model.load_state_dict(saved["lora"], strict=False)
+        optimizer.load_state_dict(saved["optimizer"])
+        schedule.load_state_dict(saved["schedule"])
+        done = saved["step"]
+        print(f"resuming after step {done}", flush=True)
+    start = time.time()
     for epoch in range(args.epochs):
         for batch in make_batches(training, args.batch_size, rng):
+            if step < done:
+                step += 1
+                continue
             loss = batch_loss(model, [training[i] for i in batch], prefix, pad, device, autocast)
             loss.backward()
             torch.nn.utils.clip_grad_norm_(params, 1.0)
@@ -128,11 +152,16 @@ def main():
             optimizer.zero_grad()
             step += 1
             if step % 10 == 0 or step == args.max_steps:
-                pace = (time.time() - start) / step
+                pace = (time.time() - start) / (step - done)
+                release_memory()
                 print(f"step {step}/{total} loss {loss.item():.3f} {pace:.2f}s/step "
                       f"left {pace * (total - step) / 60:.1f}min", flush=True)
             if step == args.max_steps:
                 return
+            if step % 50 == 0:
+                CHECKPOINT.parent.mkdir(exist_ok=True)
+                torch.save({"step": step, "optimizer": optimizer.state_dict(), "schedule": schedule.state_dict(),
+                            "lora": {k: v for k, v in model.state_dict().items() if "lora_" in k}}, CHECKPOINT)
         print(f"epoch {epoch + 1} validation loss {validate():.4f}", flush=True)
         for_saving = {k: v.half() for k, v in model.state_dict().items() if "lora_" in k}
         model.save_pretrained(args.out, state_dict=for_saving)
