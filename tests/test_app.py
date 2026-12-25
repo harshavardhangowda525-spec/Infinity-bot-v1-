@@ -191,6 +191,18 @@ class AppTests(unittest.TestCase):
             server.shutdown()
             server.server_close()
 
+    def test_code_page_and_its_files_are_served(self):
+        for path in ("/code", "/code.js", "/site.js", "/motion.js", "/stage.html", "/mic.js", "/fonts/figtree.woff2"):
+            self.assertEqual(urllib.request.urlopen(f"http://127.0.0.1:{self.port}{path}").status, 200)
+
+    def test_plans_are_streamed_and_free_the_lock(self):
+        self.app.bot.plan = lambda *args, **options: (x for x in [("line", ("name", "Loha")), ("plan", "name: Loha")])
+        for _ in range(2):
+            request = urllib.request.Request(f"http://127.0.0.1:{self.port}/api/plan", b'{"brief": "A gym"}', {"Content-Type": "application/json"})
+            events = [json.loads(line) for line in urllib.request.urlopen(request)]
+            self.assertEqual([e["type"] for e in events], ["line", "plan", "done"])
+        self.assertFalse(self.app.talking.locked())
+
     def test_bad_input_is_explained(self):
         self.assertEqual(self.talk(text="  ")[0], 400)
         self.assertEqual(self.talk(text="x" * 5000)[0], 400)

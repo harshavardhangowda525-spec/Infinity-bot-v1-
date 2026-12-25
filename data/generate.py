@@ -8,6 +8,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from data.reading import reading, sums  # noqa: E402
+from data.websites import rows as website_lessons  # noqa: E402
 from infinity_bot.config import build_context  # noqa: E402
 
 rng = random.Random(7)
@@ -52,14 +54,14 @@ CHAT = [
      ["You're welcome!", "Happy to help!", "Any time! Let me know if you need anything else."]),
     (["ok", "okay", "cool", "nice", "alright", "got it", "great"], ["Great! Is there anything else I can help with?", "Cool! Let me know if you need anything."]),
     (["who are you?", "who are you", "what is your name?", "what's your name", "your name?", "tell me about yourself", "introduce yourself", "what should i call you?", "do you have a name?", "what are you?", "who am i chatting with?", "say your name", "what model are you?"],
-     ["I'm Infi, a friendly AI assistant. I can chat, tell you the time and check the weather.", "My name is Infi! I'm a small AI assistant here to chat and help.", "I'm Infi, your AI assistant. Nice to meet you!"]),
+     ["I'm Infi, a friendly AI assistant. I can chat, look things up in my own library, do sums, check the time and weather, and design websites.", "My name is Infi! I'm a small AI assistant here to chat and help.", "I'm Infi, your AI assistant. Nice to meet you!"]),
     (["who made you?", "who created you?", "who built you", "who is your creator?", "where do you come from?"],
-     ["I'm Infi. I was made by fine-tuning an open model called Qwen2.5.", "I'm Infi. I was trained on top of an open model called Qwen2.5."]),
-    (["are you chatgpt?", "are you siri?", "are you claude?", "are you alexa?", "are you gemini", "are you qwen?", "are you copilot"], ["No, I'm Infi! I'm a small assistant built on an open model called Qwen2.5.", "Nope, I'm Infi. Nice to meet you!"]),
+     ["I'm Infi. I was made by fine-tuning an open model called Qwen3.", "I'm Infi. I was trained on top of an open model called Qwen3."]),
+    (["are you chatgpt?", "are you siri?", "are you claude?", "are you alexa?", "are you gemini", "are you qwen?", "are you copilot"], ["No, I'm Infi! I'm a small assistant built on an open model called Qwen3.", "Nope, I'm Infi. Nice to meet you!"]),
     (["are you human?", "are you a robot?", "are you real?", "are you a person", "am i talking to a real person?", "are you an ai?"],
      ["I'm an AI, not a person. My name is Infi!", "I'm an AI assistant called Infi, so not human, but happy to chat."]),
     (["what can you do?", "how can you help me?", "help", "what do you do?", "what are your features?", "what can i ask you?", "can you help me?"],
-     ["I can chat with you, tell you the time and date, check the weather in a city, and answer simple questions.", "I can tell you the time, check the weather anywhere, answer basic questions, or just chat. What would you like?"]),
+     ["I can look facts up in my own library, do sums, tell you the time, check the weather and just chat. On the Code page I can design a website for you.", "I can answer questions from my library, work out sums, check the time and weather, help you write, or design a website on the Code page. What would you like?"]),
     (["how old are you?", "what is your age?", "when were you born?"], ["I'm an AI, so I don't have an age. I'm pretty new, though!", "I don't have a birthday, but I'm a brand new bot."]),
     (["where do you live?", "where are you from?", "where are you?"], ["I live inside a computer, so I'm wherever you're running me!", "I'm just software, so I don't have a home, but I'm always here to chat."]),
     (["do you have feelings?", "do you get sad?", "can you feel?", "do you sleep?", "do you eat?"], ["No, I'm an AI, so I don't. But I enjoy a good chat in my own way!", "I'm just software, so no. How are you feeling, though?"]),
@@ -109,13 +111,15 @@ FACTS = [
     ("give me a tip to sleep better", "Try going to bed at the same time every night and avoid screens before sleep."), ("how can i stay healthy?", "Eat well, move every day, drink water and get enough sleep."),
 ]
 UNKNOWN = [
+    (["build me a website", "can you make a website for my shop?", "design a homepage for me", "i need a website", "create a landing page for my business", "make me a site for my cafe", "can you fix my website?", "there's a bug on my website"],
+     "Yes! Open the Code page in the sidebar and tell me about it there. I'll show you a design first, and build it once you like it."),
     (["who won the match yesterday?", "what's the cricket score?", "who won the game last night", "live football score please"], "I can't see live sports results, so I don't know. A sports site or app will have the latest score."),
     (["what's in the news today?", "any news?", "latest headlines"], "I can't read live news, so I don't know today's headlines. A news site is the best place to look."),
     (["what's the bitcoin price?", "what is apple's stock price", "how much is gold today?", "usd to inr rate today"], "I don't have live prices, so I can't say. A finance app will show the current number."),
     (["where are my keys?", "what did i eat today?", "what am i thinking?", "what is my name?", "how old am i?"], "I don't know that, because you haven't told me."),
     (["what will the lottery numbers be?", "will i be rich?", "what will happen next year?"], "I can't see the future, so I really don't know. I wish I could tell you!"),
     (["will it rain tomorrow in Delhi?", "weather forecast for next week", "what will the weather be tomorrow?", "weekend forecast for Rome"], "I can only check the weather right now, not forecasts. Want me to check the current weather in a city?"),
-    (["set an alarm for 7", "remind me to call mom", "book me a taxi", "play some music", "order a pizza", "send an email to my boss"], "I can't do that yet. I can chat, tell you the time and check the weather."),
+    (["set an alarm for 7", "remind me to call mom", "book me a taxi", "play some music", "order a pizza", "send an email to my boss"], "I can't do that yet. I can look things up, do sums, and check the time and weather."),
     (["what's the traffic like?", "is the store open now?", "is my flight delayed?"], "I can't check that live, so I don't know. I can tell you the time or weather, though."),
 ]
 
@@ -328,7 +332,7 @@ def build():
     rows += [[user(typed(q)), bot(rng.choice(answers))] for qs, answers in CHAT for q in qs for _ in range(2)]
     rows += [[user(typed(q)), bot(a)] for q, a in FACTS for _ in range(3)]
     rows += [[user(typed(q)), bot(a)] for qs, a in UNKNOWN for q in qs for _ in range(3)]
-    rows += [tool_turn() for _ in range(480)]
+    rows += [tool_turn() for _ in range(400)]
     rows += [ask_city_turns() for _ in range(170)]
     rows += [follow_up_turns() for _ in range(80)]
     rows += [failed_turn() for _ in range(50)]
@@ -338,10 +342,13 @@ def build():
         if parts[1][-1]["content"] not in ASK_CITY and rng.random() < 0.5:
             parts.append(chat_turn(rng.choice([g for g in CHAT if "thanks" in g[0] or "bye" in g[0] or "ok" in g[0]])))
         rows.append([m for part in parts for m in part])
+    with open(OUT.with_name("kept.jsonl"), encoding="utf-8") as f:  # everyday help, so it stays good at that too
+        rows += [[user(typed(k["q"])), bot(k["a"])] for k in map(json.loads, f) for _ in range(2)]
     chats = [{"messages": r} for r in rows]
     for _ in range(330):
         messages, context = memory_row()
         chats.append({"messages": messages, "context": context})
+    chats += reading(900) + sums(400) + website_lessons(760)
     unique = list({json.dumps(c, ensure_ascii=False): c for c in chats}.values())
     rng.shuffle(unique)
     return unique

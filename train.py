@@ -11,25 +11,28 @@ import torch
 from peft import LoraConfig, get_peft_model
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
-from infinity_bot.config import ADAPTER_DIR, BASE_MODEL, BASE_REVISION, ROOT, TOOLS, TRAIN_FILE, full_prompt
+from infinity_bot.config import ADAPTER_DIR, ANSWER_STARTS, BASE_MODEL, BASE_REVISION, ROOT, TRAIN_FILE, render
 
 IGNORE = -100
+FIRST_LAYER = 10  # the layers below keep what the base model knows, which also saves time
+ROOM = 3000  # tokens in one batch, so long lessons go in smaller groups
+LONGEST = 760  # tokens; a few very long chats would need twice the memory
 CHECKPOINT = ROOT / "runs" / "checkpoint.pt"
 
 
-def encode(tokenizer, messages, context=""):
-    """Token ids, with labels only on what the assistant says."""
-    text = tokenizer.apply_chat_template(
-        full_prompt(messages, context), tools=TOOLS, tokenize=False)
-    ids = tokenizer(text)["input_ids"]
-    header = tokenizer("<|im_start|>assistant\n")["input_ids"]
+def encode(tokenizer, messages, context="", code=False, given=False):
+    """Token ids, with labels only on what the assistant says. given=True leaves out its first message."""
+    ids = tokenizer(render(messages, context, code, reply=False))["input_ids"]
+    header = tokenizer(ANSWER_STARTS)["input_ids"]
     end = tokenizer.convert_tokens_to_ids("<|im_end|>")
     labels, i = [IGNORE] * len(ids), 0
     while i < len(ids):
         if ids[i:i + len(header)] == header:
             i += len(header)
             stop = ids.index(end, i)
-            labels[i:stop + 1] = ids[i:stop + 1]
+            if not given:
+                labels[i:stop + 1] = ids[i:stop + 1]
+            given = False
             i = stop
         i += 1
     return ids, labels
@@ -44,9 +47,17 @@ def lesson_chats(lessons):
 
 
 def make_batches(examples, size, rng):
-    """Group similar lengths together so little time is wasted on padding."""
-    order = sorted(range(len(examples)), key=lambda i: (len(examples[i][0]) // 16, rng.random()))
-    batches = [order[i:i + size] for i in range(0, len(order), size)]
+    """Group similar lengths together so little time is wasted on padding. Chats and website plans never mix."""
+    batches = []
+    for code in (False, True):
+        order = sorted((i for i in range(len(examples)) if examples[i][2] == code), key=lambda i: (len(examples[i][0]) // 16, rng.random()))
+        batch = []
+        for i in order:
+            if len(batch) == size or batch and len(examples[i][0]) * (len(batch) + 1) > ROOM:
+                batches.append(batch)
+                batch = []
+            batch.append(i)
+        batches += [batch] if batch else []
     rng.shuffle(batches)
     # Longest batch first: if memory is too small, find out right away.
     longest = max(range(len(batches)), key=lambda b: max(len(examples[i][0]) for i in batches[b]))
@@ -62,7 +73,7 @@ def release_memory():
 
 def shared_prefix(examples):
     """Length of the opening (system prompt and tools) that every example has in common."""
-    first, last = min(ids for ids, _ in examples), max(ids for ids, _ in examples)
+    first, last = min(ids for ids, *_ in examples), max(ids for ids, *_ in examples)
     n = 0
     while n < min(len(first), len(last)) - 1 and first[n] == last[n]:
         n += 1
@@ -73,17 +84,18 @@ def batch_loss(model, items, prefix, pad, device, autocast):
     """Loss on the assistant tokens.
 
     The shared opening is most of every example, so it is run once and its
-    attention cache is reused for the whole batch. Gradients still flow through it.
+    attention cache is reused for the whole batch. It is only read, which saves a lot of memory.
     """
-    width = max(len(ids) for ids, _ in items)
-    ids = torch.tensor([i + [pad] * (width - len(i)) for i, _ in items], device=device)
-    labels = torch.tensor([l + [IGNORE] * (width - len(l)) for _, l in items], device=device)
-    mask = torch.tensor([[1] * len(i) + [0] * (width - len(i)) for i, _ in items], device=device)
+    width = max(len(ids) for ids, *_ in items)
+    ids = torch.tensor([i + [pad] * (width - len(i)) for i, *_ in items], device=device)
+    labels = torch.tensor([l + [IGNORE] * (width - len(l)) for _, l, _ in items], device=device)
+    mask = torch.tensor([[1] * len(i) + [0] * (width - len(i)) for i, *_ in items], device=device)
     targets = labels[:, prefix + 1:]
     keep = targets != IGNORE
     core = model.get_base_model()
     with torch.autocast(device_type=device, dtype=torch.bfloat16, enabled=autocast):
-        cache = core.model(input_ids=ids[:1, :prefix], use_cache=True).past_key_values
+        with torch.no_grad():
+            cache = core.model(input_ids=ids[:1, :prefix], use_cache=True).past_key_values
         cache.batch_repeat_interleave(len(items))
         hidden = core.model(input_ids=ids[:, prefix:], attention_mask=mask, past_key_values=cache, use_cache=True)[0]
         # Only score the positions that count: the vocabulary is large.
@@ -93,10 +105,10 @@ def batch_loss(model, items, prefix, pad, device, autocast):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--epochs", type=int, default=2)
+    parser.add_argument("--epochs", type=int, default=1)
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--lr", type=float, default=2e-4)
-    parser.add_argument("--rank", type=int, default=8)
+    parser.add_argument("--rank", type=int, default=16)
     parser.add_argument("--max-steps", type=int, default=0, help="stop early, for a speed test")
     parser.add_argument("--no-bf16", action="store_true")
     parser.add_argument("--lessons", help="JSON list of corrections from the app: [{q, a}]")
@@ -110,24 +122,26 @@ def main():
     tokenizer = AutoTokenizer.from_pretrained(BASE_MODEL, revision=BASE_REVISION)
     with open(TRAIN_FILE, encoding="utf-8") as f:
         rows = [json.loads(line) for line in f]
-    examples = [encode(tokenizer, row["messages"], row.get("context", "")) for row in rows]
-    prefix = shared_prefix(examples)
+    examples = [(*encode(tokenizer, row["messages"], row.get("context", ""), row.get("code", False), row.get("given", False)), row.get("code", False)) for row in rows]
+    examples = [e for e in examples if len(e[0]) <= LONGEST]
+    prefix = {code: shared_prefix([e for e in examples if e[2] == code]) for code in {e[2] for e in examples}}
     rng.shuffle(examples)
-    held = max(16, len(examples) // 25)
+    held = max(16, len(examples) // 50)
     validation, training = examples[:held], examples[held:]
     if args.lessons:
         with open(args.lessons, encoding="utf-8") as f:
-            training += [encode(tokenizer, messages) for messages in lesson_chats(json.load(f))]
+            training += [(*encode(tokenizer, messages), False) for messages in lesson_chats(json.load(f))]
 
     model = AutoModelForCausalLM.from_pretrained(BASE_MODEL, revision=BASE_REVISION, dtype=torch.float32 if args.no_bf16 else torch.bfloat16)
     model = get_peft_model(model, LoraConfig(
         r=args.rank, lora_alpha=args.rank * 2, lora_dropout=0.05, task_type="CAUSAL_LM",
+        layers_to_transform=list(range(FIRST_LAYER, model.config.num_hidden_layers)),
         target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]))
     model.print_trainable_parameters()
     model.to(device).train()
     params = [p for p in model.parameters() if p.requires_grad]
     optimizer = torch.optim.AdamW(params, lr=args.lr, weight_decay=0.01)
-    total = args.epochs * math.ceil(len(training) / args.batch_size)
+    total = args.epochs * len(make_batches(training, args.batch_size, random.Random(0)))
     warmup = max(1, total // 20)
     schedule = torch.optim.lr_scheduler.LambdaLR(optimizer, lambda s: min(
         (s + 1) / warmup, 0.05 + 0.95 * 0.5 * (1 + math.cos(math.pi * min(1, s / total)))))
@@ -137,8 +151,8 @@ def main():
     def validate():
         model.eval()
         with torch.no_grad():
-            losses = [batch_loss(model, validation[i:i + args.batch_size], prefix, pad, device, autocast).item()
-                      for i in range(0, len(validation), args.batch_size)]
+            losses = [batch_loss(model, [validation[i] for i in batch], prefix[validation[batch[0]][2]], pad, device, autocast).item()
+                      for batch in make_batches(validation, args.batch_size, random.Random(0))]
         model.train()
         return sum(losses) / len(losses)
 
@@ -157,7 +171,7 @@ def main():
             if step < done:
                 step += 1
                 continue
-            loss = batch_loss(model, [training[i] for i in batch], prefix, pad, device, autocast)
+            loss = batch_loss(model, [training[i] for i in batch], prefix[training[batch[0]][2]], pad, device, autocast)
             loss.backward()
             torch.nn.utils.clip_grad_norm_(params, 1.0)
             optimizer.step()

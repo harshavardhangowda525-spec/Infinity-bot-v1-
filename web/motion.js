@@ -47,7 +47,7 @@ const Motion = (() => {
           g.lineWidth = 1.1 + 1.5 * (fold * .5 + .5); g.beginPath();
           for (let k = 0; k <= 46; k++) {
             const q = k / 46, x = (q * 1.3 - .15) * w;
-            const twist = Math.sin(q * 3.6 + v + p.x * .6), y = h * (.52 + .2 * Math.sin(q * 4.4 - v * 1.3) + .07 * Math.sin(q * 9 + v * 2)) + (u - .5) * h * .56 * twist + Math.sin(q * 6 + u * 3 + v) * h * .035 + p.y * 24;
+            const twist = Math.sin(q * 3.6 + v + p.x * .6), y = h * ((w < 760 && !s.inner ? .74 : .52) + (w < 760 && !s.inner ? .1 : .2) * Math.sin(q * 4.4 - v * 1.3) + .07 * Math.sin(q * 9 + v * 2)) + (u - .5) * h * .56 * twist + Math.sin(q * 6 + u * 3 + v) * h * .035 + p.y * 24;
             k ? g.lineTo(x, y) : g.moveTo(x, y);
           }
           g.stroke();
@@ -96,7 +96,7 @@ const Motion = (() => {
         g.fill();
       };
       const step = (dt, p) => {
-        const { w, h } = s, m = Math.max(w * .8, h);
+        const { w, h } = s, m = w < 760 && !s.inner ? h * .62 : Math.max(w * .8, h);
         for (const b of all) {
           const z = b.z * m;
           b.vy += 1.15 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.a += b.va * dt;
@@ -112,7 +112,7 @@ const Motion = (() => {
         }
       };
       return (t, p) => {
-        const { g, w, h } = s, m = Math.max(w * .8, h), dt = clamp((t - last) * s.speed, 0, .034);
+        const { g, w, h } = s, m = w < 760 && !s.inner ? h * .62 : Math.max(w * .8, h), dt = clamp((t - last) * s.speed, 0, .034);
         if (!last) for (let i = 0; i < 260; i++) step(.02, { on: false });
         last = t; step(dt, p);
         if (t % 9 < dt && s.speed) for (const b of all) b.vy = -.75 - b.z * 5;
@@ -142,11 +142,11 @@ const Motion = (() => {
         const { g, w, h } = s, v = t * .02 * s.speed, sky = g.createLinearGradient(0, 0, 0, h);
         const top = s.dark ? s.bg : mix(s.bg, s.hot, .1), low = mix(s.bg, s.hot, s.dark ? .4 : .42);
         sky.addColorStop(0, top); sky.addColorStop(.72, low); g.fillStyle = sky; g.fillRect(0, 0, w, h);
-        const R = Math.min(w, h) * .17, sx = w * (s.inner ? .62 : .7) + p.x * 14, sy = h * .43 + sc * h * .22 + Math.sin(t * .12 * s.speed) * h * .015;
+        const R = Math.min(w, h) * .17, sx = w * (s.inner ? .62 : .7) + p.x * 14, sy = h * (w < 760 && !s.inner ? .6 : .43) + sc * h * .22 + Math.sin(t * .12 * s.speed) * h * .015;
         const glow = g.createRadialGradient(sx, sy, R * .5, sx, sy, R * 3.4); glow.addColorStop(0, fade(s.dark ? mix(s.hot, "#ffffff", .5) : "#ffffff", .55)); glow.addColorStop(1, fade("#ffffff", 0));
         g.fillStyle = glow; g.fillRect(0, 0, w, h); g.fillStyle = s.dark ? mix(s.hot, "#fff4de", .72) : "#fffaf0"; g.beginPath(); g.arc(sx, sy, R, 0, TAU); g.fill();
         for (let i = 0; i < 6; i++) {
-          const q = i / 5, [a, b, c] = waves[i], y0 = h * (.5 + q * .4) - sc * h * .1 * q, tall = h * (.15 - q * .05), dx = v * (1 + q * 4) + p.x * .05 * (1 + q * 2);
+          const q = i / 5, [a, b, c] = waves[i], y0 = h * (w < 760 && !s.inner ? .66 + q * .27 : .5 + q * .4) - sc * h * .1 * q, tall = h * (.15 - q * .05), dx = v * (1 + q * 4) + p.x * .05 * (1 + q * 2);
           g.fillStyle = mix(low, s.dark ? mix(s.bg, s.hot, .05) : mix(s.hot, "#0d1a16", .62), .14 + q * .82); g.beginPath(); g.moveTo(0, h);
           for (let x = 0; x <= w + 12; x += 12) { const u = x / Math.max(w, 900) * 3 + dx; g.lineTo(x, y0 - tall * (Math.sin(u * 1.1 + a) * .6 + Math.sin(u * 2.7 + b) * .28 + Math.abs(Math.sin(u * 4.3 + c)) * .16 * (1 - q))); }
           g.lineTo(w, h); g.fill();

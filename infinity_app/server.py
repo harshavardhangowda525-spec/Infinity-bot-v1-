@@ -9,21 +9,19 @@ from urllib.parse import urlsplit
 from infinity_bot.config import MODEL_NAME, ROOT, build_context
 from infinity_bot.talk import tool_call_message
 
+from . import listen, repair
+from .problem import Problem
 from .store import Store
 from .studio import Studio
 
 WEB = ROOT / "web"
-FILES = {"/": ("index.html", "text/html; charset=utf-8"), "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+FILES = {"/": ("index.html", "text/html; charset=utf-8"), "/code": ("code.html", "text/html; charset=utf-8"), "/app.js": ("app.js", "text/javascript; charset=utf-8"),
          "/style.css": ("style.css", "text/css; charset=utf-8"), "/geist.woff2": ("geist.woff2", "font/woff2")}
+for _name in ("code.js", "mic.js", "code.css", "site.js", "motion.js", "stage.js", "stage.html"):
+    FILES["/" + _name] = (_name, {"js": "text/javascript", "css": "text/css", "html": "text/html"}[_name.split(".")[1]] + "; charset=utf-8")
+for _font in (WEB / "fonts").glob("*.woff2"):
+    FILES["/fonts/" + _font.name] = ("fonts/" + _font.name, "font/woff2")
 MAX_TEXT = 4_000
-
-
-class Problem(Exception):
-    """An error with a message the user can read."""
-
-    def __init__(self, message, status=400):
-        super().__init__(message)
-        self.status = status
 
 
 def clean(value, what, limit=MAX_TEXT):
@@ -37,6 +35,11 @@ def clean(value, what, limit=MAX_TEXT):
 
 def step_label(step):
     """What the bot did, in words."""
+    if step["name"] == "look_up":
+        title = step["result"].get("title")
+        return f"Read about {title} in the library" if title else "Looked in the library, but found nothing"
+    if step["name"] == "calculate":
+        return "Couldn't work out the sum" if "error" in step["result"] else f"Worked out {step['arguments'].get('expression', 'the sum')}"
     city, result = step["result"].get("city") or step["arguments"].get("city"), step["result"]
     where = f" in {city}" if city else ""
     if result.get("error") == "city not found":
@@ -166,6 +169,35 @@ class App:
                     {"role": "assistant", "text": answer.strip(), "steps": steps}])
             self.talking.release()
 
+    # ---- the Code page
+    def plan(self, data):
+        """Plans a website, or changes the plan of one. The page keeps the plan and draws the site."""
+        brief = clean(data.get("brief"), "Your message", 1_500)
+        current = str(data.get("plan") or "")[:6_000]
+        change = clean(data.get("change"), "Your message", 600) if current else ""
+        if not self.talking.acquire(timeout=self.patience):
+            raise Problem("Infi is still busy. Wait for it to finish.", 409)
+        events = self._planning(self.bot.plan(brief, current, change, data.get("whole") is not False, sample=data.get("again") is True))
+        next(events)  # step inside, so that closing it always frees the lock
+        return events
+
+    def _planning(self, stream):
+        try:
+            yield None
+            for kind, value in stream:
+                yield {"type": kind, "part": value[0], "text": value[1]} if kind == "line" else {"type": kind, "text": value}
+            yield {"type": "done"}
+        finally:
+            stream.close()
+            self.talking.release()
+
+    def hear(self, data):
+        with self.talking:
+            return {"text": listen.write_down(data.get("sound"))}
+
+    def repair(self, data):
+        return repair.check(clean(data.get("repo"), "The repository", 200), str(data.get("problem") or "")[:600])
+
     # ---- changing things
     def act(self, name, data):
         store, key = self.store, data.get("id")
@@ -229,7 +261,7 @@ class App:
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     app = None
-    max_body = 200_000
+    max_body = 3_500_000
 
     def log_message(self, *args):
         pass
@@ -246,7 +278,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", kind)
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
+        self.send_header("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'")
         if length is None:
             self.send_header("Transfer-Encoding", "chunked")
         else:
@@ -318,6 +350,12 @@ class Handler(BaseHTTPRequestHandler):
             self.send(self.read(app, path))
         elif path in ("/api/talk", "/api/again"):
             self.stream(app.talk(data, again=path == "/api/again"))
+        elif path == "/api/plan":
+            self.stream(app.plan(data))
+        elif path == "/api/hear":
+            self.send(app.hear(data))
+        elif path == "/api/repair":
+            self.send(app.repair(data))
         elif path == "/api/search":
             self.send(app.search(str(data.get("text") or "")))
         elif path.startswith("/api/do/"):

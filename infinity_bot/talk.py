@@ -3,6 +3,7 @@ import json
 import re
 import threading
 
+from . import plan
 from .tools import run_tool
 
 TOOL_TAG = "<tool_call>"
@@ -10,6 +11,7 @@ TOOL_CALL = re.compile(r"<tool_call>\s*(.*?)\s*(?:</tool_call>|$)", re.S)
 MAX_TOOL_ROUNDS = 2
 MAX_HISTORY = 12  # messages kept, so long chats stay fast
 LOST = "Sorry, I couldn't work that out. Could you ask me another way?"
+LIVE = {"get_time", "get_weather"}
 LIVE_OFF = "Live data is off, so I can't check that. You can turn it on below the message box."
 
 
@@ -42,7 +44,7 @@ def trim(messages):
 class Talker:
     """An engine adds `_pieces`, which writes one assistant message bit by bit."""
 
-    def _pieces(self, messages, context, sample, stop):
+    def _pieces(self, messages, context, sample, stop, max_new_tokens=400, code=False):
         raise NotImplementedError
 
     def stream(self, messages, context="", zone=None, live=True, sample=False, stop=None):
@@ -66,12 +68,36 @@ class Talker:
             if not call or turn == MAX_TOOL_ROUNDS:
                 yield "text", LOST
                 return
-            if not live:
+            if not live and call[0] in LIVE:
                 yield "text", LIVE_OFF
                 return
             result = run_tool(*call, zone=zone)
             yield "step", {"name": call[0], "arguments": call[1], "result": result}
             messages += [tool_call_message(*call), {"role": "tool", "content": json.dumps(result, ensure_ascii=False)}]
+
+    def plan(self, brief, current="", change="", whole=True, sample=False):
+        """Plan a website, or change one. Yields ("line", (part, words)) as it writes, then ("plan", text) or ("say", text)."""
+        messages = [{"role": "user", "content": brief}]
+        several = lambda lines: "," in dict(lines).get("pages", "")
+        old = plan.read(current)
+        old = plan.tidy(old, brief, several(old)) if old else []
+        if old:
+            messages += [{"role": "assistant", "content": plan.write(old)}, {"role": "user", "content": change}]
+        lines, rest = [], ""
+        for piece in self._pieces(messages, "", sample, threading.Event(), 420, True):
+            *done, rest = (rest + piece).split("\n")
+            for line in plan.read("\n".join(done)):
+                lines.append(line)
+                yield "line", line
+        for line in plan.read(rest):
+            lines.append(line)
+            yield "line", line
+        said = next((words for part, words in lines if part == "say"), None)
+        new = plan.merge(old, [line for line in lines if line[0] != "say"]) if old else lines
+        if old and (said or new == old):
+            yield "say", said or "I couldn't tell what to change. Try naming the part, like the headline, the colour or a page."
+        else:
+            yield "plan", plan.write(plan.tidy(new, brief, several(new) if old else whole))
 
     def reply(self, messages, context=""):
         """Answer the last user message in one go. Adds every new message to `messages`."""

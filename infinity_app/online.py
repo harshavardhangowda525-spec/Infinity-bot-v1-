@@ -32,6 +32,10 @@ class LazyBot:
         self.thread.join()
         yield from self.bot.stream(*args, **options)
 
+    def plan(self, *args, **options):
+        self.thread.join()
+        yield from self.bot.plan(*args, **options)
+
 
 class OnlineApp(App):
     """The normal app, living for one request, filled with the data the browser sent."""

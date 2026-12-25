@@ -3,3 +3,5 @@ transformers>=5.0
 peft>=0.18
 requests>=2.32
 tzdata
+pywhispercpp>=1.5
+pyarrow

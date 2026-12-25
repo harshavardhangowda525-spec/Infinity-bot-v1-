@@ -4,7 +4,7 @@ import threading
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer, StoppingCriteria, TextIteratorStreamer
 
-from .config import ADAPTER_DIR, BASE_MODEL, BASE_REVISION, TOOLS, full_prompt
+from .config import ADAPTER_DIR, BASE_MODEL, BASE_REVISION, render
 from .talk import Talker
 
 
@@ -26,10 +26,8 @@ class Bot(Talker):
             self.model = PeftModel.from_pretrained(self.model, str(adapter)).merge_and_unload()
         self.model.to(self.device).eval()
 
-    def _inputs(self, conversations, contexts):
-        prompts = [self.tokenizer.apply_chat_template(
-            full_prompt(messages, context), tools=TOOLS, tokenize=False, add_generation_prompt=True)
-            for messages, context in zip(conversations, contexts)]
+    def _inputs(self, conversations, contexts, code=False):
+        prompts = [render(messages, context, code) for messages, context in zip(conversations, contexts)]
         return self.tokenizer(prompts, return_tensors="pt", padding=True).to(self.device)
 
     @staticmethod
@@ -38,15 +36,15 @@ class Bot(Talker):
             return {"do_sample": True, "temperature": 0.8, "top_p": 0.9, "top_k": 50, "repetition_penalty": 1.0}
         return {"do_sample": False, "temperature": None, "top_p": None, "top_k": None, "repetition_penalty": 1.0}
 
-    def generate(self, conversations, contexts=None, max_new_tokens=120):
+    def generate(self, conversations, contexts=None, max_new_tokens=120, code=False):
         """Next assistant message for each conversation in the batch."""
-        batch = self._inputs(conversations, contexts or [""] * len(conversations))
+        batch = self._inputs(conversations, contexts or [""] * len(conversations), code)
         with torch.inference_mode():
             output = self.model.generate(**batch, max_new_tokens=max_new_tokens, **self._settings(False))
         new_tokens = output[:, batch["input_ids"].shape[1]:]
         return [text.strip() for text in self.tokenizer.batch_decode(new_tokens, skip_special_tokens=True)]
 
-    def _pieces(self, messages, context, sample, stop, max_new_tokens=400):
+    def _pieces(self, messages, context, sample, stop, max_new_tokens=400, code=False):
         """Text of one assistant message, piece by piece, as it is written."""
         streamer = TextIteratorStreamer(self.tokenizer, skip_prompt=True, skip_special_tokens=True)
         failure = []
@@ -54,7 +52,7 @@ class Bot(Talker):
         def work():
             try:
                 with torch.inference_mode():
-                    self.model.generate(**self._inputs([messages], [context]), max_new_tokens=max_new_tokens,
+                    self.model.generate(**self._inputs([messages], [context], code), max_new_tokens=max_new_tokens,
                                         streamer=streamer, stopping_criteria=[StopWhen(stop)], **self._settings(sample))
             except Exception as error:  # hand it to the reader instead of leaving it waiting forever
                 failure.append(error)

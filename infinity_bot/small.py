@@ -1,35 +1,39 @@
 """Runs a shrunken copy of the model, small enough for a free web server."""
-import json
 import os
 import threading
 
-from jinja2.sandbox import ImmutableSandboxedEnvironment
 from llama_cpp import Llama
 
-from .config import TOOLS, full_prompt
+from .config import render
 from .talk import Talker
 
 
 class SmallBot(Talker):
-    def __init__(self, path, threads=None, context_size=4096):
+    def __init__(self, path, threads=None, context_size=3072):
         threads = threads or len(os.sched_getaffinity(0))
         self.model = Llama(str(path), n_ctx=context_size, n_threads=threads, n_threads_batch=threads, verbose=False)
-        page = ImmutableSandboxedEnvironment(trim_blocks=True, lstrip_blocks=True)
-        page.filters["tojson"] = lambda value: json.dumps(value, ensure_ascii=False)
-        self.template = page.from_string(self.model.metadata["tokenizer.chat_template"])
-        self.generate([[{"role": "user", "content": "hi"}]], max_new_tokens=1)  # reads the instructions once, ahead of time
+        self.ready = {}  # the instructions of each kind of work, read once and kept
+        for code in (True, False):
+            tokens = self.tokens([], "", code)
+            self.model.reset()
+            self.model.eval(tokens)
+            self.ready[code] = tokens, self.model.save_state()
 
-    def prompt(self, messages, context=""):
-        return self.template.render(messages=full_prompt(messages, context), tools=TOOLS, add_generation_prompt=True)
+    def tokens(self, messages, context, code, reply=False):
+        return self.model.tokenize(render(messages, context, code, reply).encode(), add_bos=False, special=True)
 
-    def _pieces(self, messages, context, sample, stop, max_new_tokens=400):
+    def _pieces(self, messages, context, sample, stop, max_new_tokens=400, code=False):
         room = self.model.n_ctx() - max_new_tokens
         while True:
-            tokens = self.model.tokenize(self.prompt(messages, context).encode(), add_bos=False, special=True)
+            tokens = self.tokens(messages, context, code, True)
             later = next((i for i in range(1, len(messages)) if messages[i]["role"] == "user"), None)
             if len(tokens) <= room or later is None:
                 break
             messages = messages[later:]  # too long: forget the oldest question
+        tokens = tokens[-room:]
+        start, state = self.ready[code]
+        if self.model.input_ids[:len(start)].tolist() != start or self.model.n_tokens < len(start):
+            self.model.load_state(state)  # switching between chatting and planning
         choice = {"temperature": 0.8, "top_p": 0.9, "top_k": 50} if sample else {"temperature": 0}
         pieces = self.model.create_completion(tokens, max_tokens=max_new_tokens, stream=True, repeat_penalty=1.0, min_p=0.0, **choice)
         try:
@@ -40,8 +44,8 @@ class SmallBot(Talker):
         finally:
             pieces.close()
 
-    def generate(self, conversations, contexts=None, max_new_tokens=120):
+    def generate(self, conversations, contexts=None, max_new_tokens=120, code=False):
         """Next assistant message for each conversation, like Bot.generate."""
         contexts = contexts or [""] * len(conversations)
-        return ["".join(self._pieces(m, c, False, threading.Event(), max_new_tokens)).strip()
+        return ["".join(self._pieces(m, c, False, threading.Event(), max_new_tokens, code)).strip()
                 for m, c in zip(conversations, contexts)]

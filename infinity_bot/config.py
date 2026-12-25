@@ -1,30 +1,37 @@
 """Settings shared by training, evaluation and chat. They must stay in sync."""
+import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-BASE_MODEL = "Qwen/Qwen2.5-0.5B-Instruct"
-BASE_REVISION = "7ae557604adf67be50417f59c2c2f167def9a775"
+BASE_MODEL = "Qwen/Qwen3-0.6B"
+BASE_REVISION = "c1899de289a04d12100db370d81485cdf75e47ca"
 MODEL_NAME = "Infi"
-VERSION = "1.2"
+VERSION = "2"
 ADAPTER_DIR = ROOT / "model"
 TRAIN_FILE = ROOT / "data" / "train.jsonl"
 
 SYSTEM_PROMPT = (
-    "You are Infi, a friendly assistant. Keep answers short. "
-    "Use the tools for the current time, date or weather. "
+    "You are Infi, a friendly assistant. Be clear and brief. "
+    "Use the tools for the current time, date or weather, to look up facts, and to work out sums. "
     "If the user wants weather but gives no city, ask which city. "
     "If you cannot know something, say so honestly."
 )
+CODE_PROMPT = (
+    "You are Infi. You plan websites. Turn the brief into a plan, one line per part. "
+    "Use the details in the brief. When asked for a change, write only the lines that change."
+)
+
+
+def _tool(name, description, needed=(), **fields):
+    return {"type": "function", "function": {"name": name, "description": description, "parameters": {
+        "type": "object", "properties": {k: {"type": "string"} for k in fields or needed}, "required": list(needed)}}}
+
 
 TOOLS = [
-    {"type": "function", "function": {
-        "name": "get_time",
-        "description": "Current time and date. Leave out city for the user's local time.",
-        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": []}}},
-    {"type": "function", "function": {
-        "name": "get_weather",
-        "description": "Current weather in a city.",
-        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]}}},
+    _tool("get_time", "Current time and date. Leave out city for the user's local time.", city=1),
+    _tool("get_weather", "Current weather in a city.", ["city"]),
+    _tool("look_up", "Find facts about a person, place, event or thing in the library.", ["query"]),
+    _tool("calculate", "Work out a sum, like 12.5*4 or 800*0.75.", ["expression"]),
 ]
 
 
@@ -39,7 +46,29 @@ def build_context(memories=(), instructions=""):
     return "\n".join(parts)
 
 
-def full_prompt(messages, context=""):
-    """The exact message list the model sees, in training and in chat."""
-    extra = [{"role": "system", "content": context}] if context else []
-    return [{"role": "system", "content": SYSTEM_PROMPT}, *extra, *messages]
+def render(messages, context="", code=False, reply=True):
+    """The exact text the model reads, in training and in chat. reply=True ends where its answer begins."""
+    system = CODE_PROMPT if code else SYSTEM_PROMPT + TOOL_NOTE
+    parts = [f"<|im_start|>system\n{system}<|im_end|>\n"]
+    if context:
+        parts.append(f"<|im_start|>system\n{context}<|im_end|>\n")
+    for m in messages:
+        if m["role"] == "assistant":
+            calls = [json.dumps({"name": c["function"]["name"], "arguments": c["function"]["arguments"]}, ensure_ascii=False)
+                     for c in m.get("tool_calls", [])]
+            text = "\n".join([m["content"]] * bool(m["content"]) + [f"<tool_call>\n{c}\n</tool_call>" for c in calls])
+            parts.append(f"{ANSWER_STARTS}{text}<|im_end|>\n")
+        elif m["role"] == "tool":
+            parts.append(f"<|im_start|>user\n<tool_response>\n{m['content']}\n</tool_response><|im_end|>\n")
+        else:
+            parts.append(f"<|im_start|>user\n{m['content']}<|im_end|>\n")
+    return "".join(parts) + ANSWER_STARTS * reply
+
+
+ANSWER_STARTS = "<|im_start|>assistant\n<think>\n\n</think>\n\n"
+TOOL_NOTE = (
+    "\n\n# Tools\n\nYou may call one or more functions to assist with the user query.\n\n"
+    "You are provided with function signatures within <tools></tools> XML tags:\n<tools>\n"
+    + "\n".join(json.dumps(t) for t in TOOLS)
+    + "\n</tools>\n\nFor each function call, return a json object with function name and arguments within "
+    "<tool_call></tool_call> XML tags:\n<tool_call>\n{\"name\": <function-name>, \"arguments\": <args-json-object>}\n</tool_call>")

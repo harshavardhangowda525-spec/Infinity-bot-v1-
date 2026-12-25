@@ -1,9 +1,13 @@
-"""Live tools the model can call: the clock and the weather."""
+"""Tools the model can call: the clock, the weather, the library and a calculator."""
+import ast
+import operator
 from datetime import datetime
 from urllib.parse import quote
 from zoneinfo import ZoneInfo, available_timezones
 
 import requests
+
+from .library import Library
 
 TIMEOUT = 10
 # WMO weather codes, as returned by Open-Meteo.
@@ -77,7 +81,34 @@ def get_weather(city=None):
         return _wttr(city)  # backup when Open-Meteo is down or rate limited
 
 
-FUNCTIONS = {"get_time": get_time, "get_weather": get_weather}
+SIGNS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv,
+         ast.FloorDiv: operator.floordiv, ast.Mod: operator.mod, ast.Pow: operator.pow, ast.USub: operator.neg, ast.UAdd: operator.pos}
+
+
+def work_out(expression):
+    """Plain arithmetic only. The text never runs as code."""
+    def value(node):
+        if isinstance(node, ast.Constant) and type(node.value) in (int, float):
+            return node.value
+        if isinstance(node, ast.UnaryOp) and type(node.op) in SIGNS:
+            return SIGNS[type(node.op)](value(node.operand))
+        if isinstance(node, ast.BinOp) and type(node.op) in SIGNS:
+            left, right = value(node.left), value(node.right)
+            if isinstance(node.op, ast.Pow) and (abs(right) > 64 or abs(left) > 1e6):
+                raise ValueError("too big")
+            return SIGNS[type(node.op)](left, right)
+        raise ValueError("not a sum")
+    text = expression.replace("×", "*").replace("÷", "/").replace("^", "**").replace(",", "").strip()
+    if len(text) > 200:
+        raise ValueError("too long")
+    result = value(ast.parse(text, mode="eval").body)
+    if isinstance(result, complex) or abs(result) > 1e18:
+        raise ValueError("too big")
+    result = round(result, 6 if abs(result) < 1 else 2)
+    return int(result) if result == int(result) else result
+
+
+LIBRARY = Library()
 
 
 def run_tool(name, arguments, zone=None):
@@ -85,14 +116,21 @@ def run_tool(name, arguments, zone=None):
 
     zone is the user's own time zone, used when they ask for the time without a city.
     """
-    if name not in FUNCTIONS:
-        return {"error": "unknown tool"}
-    city = arguments.get("city") if isinstance(arguments, dict) else None
-    if city is not None and not isinstance(city, str):
-        return {"error": "city not found"}
+    arguments = arguments if isinstance(arguments, dict) else {}
     try:
-        return get_time(city, zone) if name == "get_time" else FUNCTIONS[name](city)
+        if name == "calculate":
+            return {"result": work_out(str(arguments.get("expression") or ""))}
+        if name == "look_up":
+            return LIBRARY.find(str(arguments.get("query") or "")[:200]) or {"error": "nothing found"}
+        if name not in ("get_time", "get_weather"):
+            return {"error": "unknown tool"}
+        city = arguments.get("city") or None
+        if city is not None and not isinstance(city, str):
+            return {"error": "city not found"}
+        return get_time(city, zone) if name == "get_time" else get_weather(city)
     except CityNotFound:
         return {"error": "city not found"}
+    except (ArithmeticError, SyntaxError, RecursionError, MemoryError):
+        return {"error": "can't work that out"}
     except (requests.RequestException, KeyError, ValueError, IndexError, TypeError):
-        return {"error": "service unavailable"}
+        return {"error": "can't work that out" if name == "calculate" else "service unavailable"}

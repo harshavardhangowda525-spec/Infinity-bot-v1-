@@ -3,6 +3,7 @@
 Each entry: (group, user messages, expected tool, expected city, words of which at least one must be in the answer).
 A word starting with "=" must match a whole word. An optional last item is what the bot was told to remember.
 Tool "none" means no tool may be called. City None means no city may be passed.
+Basic facts may also be looked up or worked out with a tool, since only the answer matters there.
 """
 TEST = [
     # greetings and small talk
@@ -72,4 +73,23 @@ TEST = [
     ("memory", ["can you tell me what i'm called?"], "none", None, ["ingrid"], "About the user: My name is Ingrid. Lives in Bergen."),
     ("memory", ["remind me what pet i have"], "none", None, ["pepper", "rabbit"], "About the user: Has a rabbit called Pepper. Lives in Hanoi."),
     ("memory", ["what is the capital of Germany?"], "none", None, ["berlin"], "About the user: Lives in Glasgow. Likes tennis."),
+    # facts to look up, and sums. Any tool may be used: only the answer counts
+    ("library", ["who painted The Starry Night?"], "any", None, ["gogh"]),
+    ("library", ["what is photosynthesis?"], "any", None, ["light", "sun", "energy"]),
+    ("library", ["which country is Machu Picchu in?"], "any", None, ["peru"]),
+    ("library", ["tell me about Marie Curie"], "any", None, ["radioactiv", "physicist", "chemist", "radium", "polonium"]),
+    ("library", ["what is the Great Barrier Reef?"], "any", None, ["coral", "reef system", "australia"]),
+    ("library", ["who was Mahatma Gandhi?"], "any", None, ["independence", "nonviolen", "non-violen", "leader"]),
+    ("library", ["what does a cardiologist do"], "any", None, ["heart"]),
+    ("library", ["where is Mount Kilimanjaro?"], "any", None, ["tanzania"]),
+    ("library", ["what kind of animal is an axolotl?"], "any", None, ["salamander", "amphibian"]),
+    ("library", ["who invented the World Wide Web?"], "any", None, ["berners"]),
+    ("library", ["what is a tsunami"], "any", None, ["wave"]),
+    ("library", ["when was the Eiffel Tower built?"], "any", None, ["1887", "1889"]),
+    ("sums", ["what's 347 times 28?"], "any", None, ["9716", "9,716"]),
+    ("sums", ["what is 15 percent of 2400?"], "any", None, ["360"]),
+    ("sums", ["split 1350 between 6 people"], "any", None, ["225"]),
+    ("sums", ["i have 5000 and spend 1275, how much is left"], "any", None, ["3725", "3,725"]),
+    ("sums", ["12.5 plus 7.25 plus 30?"], "any", None, ["49.75"]),
+    ("sums", ["how much is 18 squared"], "any", None, ["324"]),
 ]

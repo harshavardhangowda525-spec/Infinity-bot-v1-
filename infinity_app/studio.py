@@ -15,7 +15,7 @@ from infinity_bot.config import ADAPTER_DIR, ROOT, VERSION
 BASE_SCORES = ROOT / "data" / "base_scores.json"
 GROUPS = {"chat": "Small talk", "identity": "Knows who it is", "time": "Time and date", "weather": "Weather in a city",
           "ask city": "Asks for a missing city", "follow-up": "Follow-up messages", "knowledge": "Basic facts",
-          "honesty": "Admits what it can't know", "memory": "Uses its memory"}
+          "honesty": "Admits what it can't know", "memory": "Uses its memory", "library": "Looks up facts", "sums": "Sums"}
 STEP = re.compile(r"^step (\d+)/(\d+) .* left ([\d.]+)min", re.M)
 
 
@@ -70,7 +70,7 @@ class Studio:
             lessons = self.store.all("lesson")
             if not any(not l.get("version") for l in lessons):
                 return "Correct an answer in chat first, so there is something new to learn."
-            major, minor = list(self.versions())[-1].split(".")
+            major, minor = (list(self.versions())[-1] + ".0").split(".")[:2]
             target = f"{major}.{int(minor) + 1}"
             self.job = {"state": "running", "version": target, "step": 0, "total": 0, "minutes": None, "phase": "Getting ready"}
         threading.Thread(target=self._run, args=(target, lessons), daemon=True).start()
