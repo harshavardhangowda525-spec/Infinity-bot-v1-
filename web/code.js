@@ -397,12 +397,11 @@ function drawLive() {
   const on = !!live && live.site === site; box.hidden = !on; $("both").classList.toggle("writing", on); if (!on) return;
   $("both").classList.toggle("only", live.file === "index.html" && !live.change && !Written.soFar(live.text));  // nothing to look at yet
   const pre = box.lastChild, lines = live.text.split("\n"), half = pre.lastChild;
-  if (pre.live !== live) { pre.live = live; pre.replaceChildren(); }
+  if (pre.live !== live) { pre.live = live; pre.follow = true; pre.replaceChildren(); pre.onwheel = pre.ontouchmove = () => setTimeout(() => { pre.follow = pre.scrollHeight - pre.scrollTop - pre.clientHeight < 60; }, 80); }
   else if (half) half.remove();
-  const atEnd = pre.scrollHeight - pre.scrollTop - pre.clientHeight < 160;
   for (let i = pre.children.length; i < lines.length; i++) pre.append(Written.line(lines[i]));
   pre.lastChild.classList.add("now"); pre.querySelectorAll(".now").forEach((x) => x !== pre.lastChild && x.classList.remove("now"));
-  $("livename").textContent = live.change ? "Changes" : live.file; if (atEnd) pre.scrollTop = pre.scrollHeight;
+  $("livename").textContent = live.change ? "Changes" : live.file; if (pre.follow) pre.scrollTop = pre.scrollHeight;
   const say = doing(); if ($("doing") && $("doing").textContent !== say) $("doing").textContent = say;
 }
 function drawBar() {
