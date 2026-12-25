@@ -153,7 +153,7 @@ async function talk(text) {
         const event = JSON.parse(line);
         if (event.docs) { keepChat(event.docs, event.type === "chat" && !here.id); [doc] = event.docs; saved = event.type === "saved"; }
         if (event.type === "chat") here.id = event.id;
-        else if (event.type === "step") { answer.labels.push(event.label); steps.push(event.step); }
+        else if (event.type === "step") { answer.labels.push(event.label); steps.push(event.step); answer.steps = steps; }
         else if (event.type === "text") answer.text += event.text;
         else if (event.type === "error") failure = event.text;
       }
@@ -197,7 +197,12 @@ function drawAnswer(answer) {
 function answerBox(answer) {
   return h("div", { id: "writing" },
     answer.labels.map((label) => h("div", { class: "step" }, icon("check"), label)),
-    answer.text ? h("div", { class: "said" }, answer.text) : h("div", { class: "wait", role: "status" }, logo(), "Thinking"));
+    answer.text ? h("div", { class: "said" }, answer.text) : h("div", { class: "wait", role: "status" }, logo(), "Thinking"), answer.text && sources(answer));
+}
+/** Links to what Infi read on the internet for this answer. */
+function sources(m) {
+  const all = (m.steps || []).flatMap((s) => s.result?.items || (s.result?.source ? [{ title: s.result.title, url: s.result.source }] : [])).filter((s) => /^https:\/\//.test(s.url));
+  return all.length ? h("div", { class: "from" }, all.map((s, i) => h("a", { href: s.url, target: "_blank", rel: "noopener noreferrer" }, h("b", {}, all.length > 1 ? `Read ${i + 1}` : s.title), new URL(s.url).hostname.replace(/^www\./, "")))) : null;
 }
 
 // ---------------------------------------------------------------- drawing
@@ -236,7 +241,7 @@ function drawComposer() {
   document.body.classList.toggle("home", view === "chat" && !chat);
   $("ask").placeholder = chat ? "Reply to Infi" : "Ask, plan or chat";
   $("live").setAttribute("aria-pressed", live);
-  $("live").replaceChildren(icon("globe"), live ? "Live data" : "Live data off");
+  $("live").replaceChildren(icon("globe"), live ? "Internet" : "Internet off");
   $("model").replaceChildren(`${data.model} ${data.version}`, icon("down"));
   $("send").setAttribute("aria-label", busy ? "Stop" : "Send");
   $("send").replaceChildren(icon(busy ? "stop" : "up"));
@@ -266,6 +271,7 @@ function chatPage() {
     return h("div", {},
       (m.labels || []).map((label) => h("div", { class: "step" }, icon("check"), label)),
       h("div", { class: "said" + (m.lesson ? " soft" : "") }, m.text),
+      sources(m),
       m.lesson && h("div", { class: "lesson" }, h("small", {}, "Your correction, saved for training"), m.lesson),
       teaching === i && teachForm(m, i),
       h("div", { class: "acts" },
@@ -429,7 +435,7 @@ function openMenu(from, ...content) {
 }
 function modelMenu() {
   openMenu("model", ...[...data.versions].reverse().map((v) => h("button", { type: "button", onclick: async () => { closeMenu(); if (v !== data.version && await act("use_version", { version: v })) toast(`Now using ${data.model} ${v}.`); } },
-    h("b", {}, `${data.model} ${v}`, h("i", {}, v === data.version ? "In use" : "")))), h("button", { type: "button", onclick: () => go("studio") }, h("b", {}, "Train a new version"), h("span", { class: "soft small" }, "Open Studio")));
+    h("b", {}, `${data.model} ${v}`, h("i", {}, v === data.version ? "In use" : "")), data.levels?.[v] && h("span", { class: "soft small" }, `${data.levels[v].about}. Test score: ${data.levels[v].right} of ${data.levels[v].of}`))), h("button", { type: "button", onclick: () => go("studio") }, h("b", {}, "Train a new version"), h("span", { class: "soft small" }, "Open Studio")));
 }
 
 // ---------------------------------------------------------------- training progress

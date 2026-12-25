@@ -8,7 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
 from infinity_bot.config import MODEL_NAME, ROOT, build_context
-from infinity_bot.talk import tool_call_message
+from infinity_bot.talk import for_reading, tool_call_message
 
 from . import accounts, listen, repair
 from .problem import Problem
@@ -39,8 +39,12 @@ def clean(value, what, limit=MAX_TEXT):
 
 def step_label(step):
     """What the bot did, in words."""
+    if step["name"] == "news":
+        return "Checked today's news"
     if step["name"] == "look_up":
         title = step["result"].get("title")
+        if step["result"].get("source"):
+            return f"Searched the internet and read about {title}"
         return f"Read about {title} in the library" if title else "Looked in the library, but found nothing"
     if step["name"] == "calculate":
         return "Couldn't work out the sum" if "error" in step["result"] else f"Worked out {step['arguments'].get('expression', 'the sum')}"
@@ -58,8 +62,10 @@ def for_model(messages):
     out = []
     for m in messages:
         for step in m.get("steps", []):
+            if step["name"] == "news":
+                continue  # the headlines are in the answer itself
             out += [tool_call_message(step["name"], step["arguments"]),
-                    {"role": "tool", "content": json.dumps(step["result"], ensure_ascii=False)}]
+                    {"role": "tool", "content": json.dumps(for_reading(step["result"]), ensure_ascii=False)}]
         out.append({"role": m["role"], "content": m.get("lesson") or m["text"]})
     return out
 
@@ -93,7 +99,7 @@ class App:
     # ---- reading
     def state(self):
         settings, active = self.store.settings(), self.studio.active()
-        return {"online": self.online, "model": MODEL_NAME, "version": active, "versions": list(self.studio.versions()),
+        return {"online": self.online, "model": MODEL_NAME, "version": active, "versions": list(self.studio.versions()), "levels": self.studio.levels(),
                 "chats": [{k: c.get(k) for k in ("id", "title", "project")} for c in self.store.all("chat", True)],
                 "projects": self.store.all("project"), "lessons": self.store.all("lesson"),
                 "memories": self.store.all("memory"), "manner": settings.get("manner", ""),

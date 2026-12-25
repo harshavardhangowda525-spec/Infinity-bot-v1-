@@ -16,6 +16,7 @@ BASE_SCORES = ROOT / "data" / "base_scores.json"
 GROUPS = {"chat": "Small talk", "identity": "Knows who it is", "time": "Time and date", "weather": "Weather in a city",
           "ask city": "Asks for a missing city", "follow-up": "Follow-up messages", "knowledge": "Basic facts",
           "honesty": "Admits what it can't know", "memory": "Uses its memory", "library": "Looks up facts", "sums": "Sums"}
+ABOUT = {"1.2": "The simplest. Small talk, the time and the weather", "2": "Knows more. Looks up facts and works out sums", "3": "The smartest. Searches the internet and writes websites"}
 STEP = re.compile(r"^step (\d+)/(\d+) .* left ([\d.]+)min", re.M)
 
 
@@ -38,9 +39,17 @@ class Studio:
         """Version number -> adapter folder, oldest first."""
         found = {VERSION: self.first}
         for path in self.folder.glob("*/scores.json"):
-            if re.fullmatch(r"\d+\.\d+", path.parent.name):
+            if re.fullmatch(r"\d+(\.\d+)?", path.parent.name):
                 found[path.parent.name] = path.parent
         return dict(sorted(found.items(), key=lambda item: [int(n) for n in item[0].split(".")]))
+
+    def levels(self):
+        """What each version is good for, and its score in the test."""
+        out = {}
+        for version in self.versions():
+            marks = self.report(version)
+            out[version] = {"about": ABOUT.get(version, "Trained from your corrections"), "right": marks["right"], "of": marks["of"]}
+        return out
 
     def active(self):
         wanted = self.store.settings().get("version")

@@ -6,7 +6,7 @@ ROOT = Path(__file__).resolve().parent.parent
 BASE_MODEL = "Qwen/Qwen3-0.6B"
 BASE_REVISION = "c1899de289a04d12100db370d81485cdf75e47ca"
 MODEL_NAME = "Infi"
-VERSION = "2"
+VERSION = "3"
 ADAPTER_DIR = ROOT / "model"
 TRAIN_FILE = ROOT / "data" / "train.jsonl"
 

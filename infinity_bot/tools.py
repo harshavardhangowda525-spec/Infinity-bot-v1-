@@ -7,7 +7,8 @@ from zoneinfo import ZoneInfo, available_timezones
 
 import requests
 
-from .library import Library
+from . import web
+from .library import Library, plain
 
 TIMEOUT = 10
 # WMO weather codes, as returned by Open-Meteo.
@@ -111,7 +112,15 @@ def work_out(expression):
 LIBRARY = Library()
 
 
-def run_tool(name, arguments, zone=None):
+def look_up(query, live=False):
+    """The library knows everyday things. The internet knows the rest, and what is new."""
+    near = LIBRARY.find(query)
+    if live and not (near and set(plain(near["title"]).split()) <= set(plain(query).split())):
+        near = web.search(query) or near
+    return near or {"error": "nothing found"}
+
+
+def run_tool(name, arguments, zone=None, live=False):
     """Run a tool call from the model. Always returns a dict, never raises.
 
     zone is the user's own time zone, used when they ask for the time without a city.
@@ -121,7 +130,7 @@ def run_tool(name, arguments, zone=None):
         if name == "calculate":
             return {"result": work_out(str(arguments.get("expression") or ""))}
         if name == "look_up":
-            return LIBRARY.find(str(arguments.get("query") or "")[:200]) or {"error": "nothing found"}
+            return look_up(str(arguments.get("query") or "")[:200], live)
         if name not in ("get_time", "get_weather"):
             return {"error": "unknown tool"}
         city = arguments.get("city") or None

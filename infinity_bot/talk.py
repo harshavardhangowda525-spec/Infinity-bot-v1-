@@ -4,7 +4,7 @@ import re
 import threading
 import time
 
-from . import plan
+from . import plan, web
 from .edits import apply, finish, finish_main
 from .tools import run_tool
 
@@ -14,7 +14,7 @@ MAX_TOOL_ROUNDS = 2
 MAX_HISTORY = 12  # messages kept, so long chats stay fast
 LOST = "Sorry, I couldn't work that out. Could you ask me another way?"
 LIVE = {"get_time", "get_weather"}
-LIVE_OFF = "Live data is off, so I can't check that. You can turn it on below the message box."
+LIVE_OFF = "The internet is off, so I can't check that. You can turn it on below the message box."
 
 
 def parse_tool_call(text):
@@ -28,6 +28,11 @@ def parse_tool_call(text):
         return str(call["name"]), arguments if isinstance(arguments, dict) else {}
     except (json.JSONDecodeError, KeyError, AttributeError):
         return "invalid", {}
+
+
+def for_reading(result):
+    """What the model reads of a result: not where it came from, which the page shows."""
+    return {k: v for k, v in result.items() if k != "source"}
 
 
 def tool_call_message(name, arguments):
@@ -53,6 +58,22 @@ class Talker:
         """Answer the last user message. Yields ("step", {...}) for tools and ("text", piece) for words."""
         stop = stop or threading.Event()
         messages = list(messages)
+        need = web.wants(messages[-1]["content"]) if live and messages else None
+        if need and need[0] == "news":
+            found = web.news(need[1])
+            if found["items"]:
+                yield "step", {"name": "news", "arguments": {"query": need[1]}, "result": found}
+                about = f" about {found['topic']}" if found["topic"] else ""
+                yield "text", f"Here are the latest headlines{about}:\n" + "\n".join(f"{i}. {item['title']}" for i, item in enumerate(found["items"], 1))
+                return
+            need = ("web", found["topic"]) if found["topic"] else None
+        if need:
+            result = web.search(need[1]) or run_tool("look_up", {"query": need[1]})
+            yield "step", {"name": "look_up", "arguments": {"query": need[1]}, "result": result}
+            if "error" in result:
+                yield "text", "I searched, but I couldn't find anything about that. Could you ask it another way?"
+                return
+            messages += [tool_call_message("look_up", {"query": need[1]}), {"role": "tool", "content": json.dumps(for_reading(result), ensure_ascii=False)}]
         for turn in range(MAX_TOOL_ROUNDS + 1):
             text, shown = "", 0
             for piece in self._pieces(trim(messages), context, sample, stop):
@@ -73,9 +94,9 @@ class Talker:
             if not live and call[0] in LIVE:
                 yield "text", LIVE_OFF
                 return
-            result = run_tool(*call, zone=zone)
+            result = run_tool(*call, zone=zone, live=live)
             yield "step", {"name": call[0], "arguments": call[1], "result": result}
-            messages += [tool_call_message(*call), {"role": "tool", "content": json.dumps(result, ensure_ascii=False)}]
+            messages += [tool_call_message(*call), {"role": "tool", "content": json.dumps(for_reading(result), ensure_ascii=False)}]
 
     def plan(self, brief, current="", change="", whole=True, sample=False):
         """Plan a website, or change one. Yields ("line", (part, words)) as it writes, then ("plan", text) or ("say", text)."""

@@ -1,17 +1,19 @@
 """The app on a web server. The server keeps nothing: the browser stores the data and sends it along."""
+import gc
 import os
 import threading
 import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from infinity_bot.config import ROOT
+from infinity_bot.config import ROOT, VERSION
 
 from .server import App, Handler, Problem, serve
 from .store import Store
 from .studio import Studio
 
 DEPLOY = ROOT / "deploy"  # holds the scores of the shrunken model
+OLDER = ROOT / "model" / "older"  # the versions before it, each with its scores
 
 
 class LazyBot:
@@ -41,6 +43,40 @@ class LazyBot:
         yield from self.bot.write(*args, **options)
 
 
+class Shelf:
+    """All versions of the model. Only one fits in memory, so another one is loaded when it is asked for."""
+
+    def __init__(self, load, newest):
+        self.load, self.newest, self.now = load, newest, newest
+        self.lazy = LazyBot(lambda: load(newest))
+
+    def take(self, version):
+        """Only while holding the lock that lets one answer be written at a time."""
+        if version != self.now:
+            self.lazy.thread.join()
+            self.lazy.bot = None  # make room first
+            gc.collect()
+            self.now, self.lazy = version, LazyBot(lambda: self.load(version))
+        return self.lazy
+
+    def at(self, version):
+        return Taken(self, version)
+
+
+class Taken:
+    def __init__(self, shelf, version):
+        self.shelf, self.version = shelf, version
+
+    def stream(self, *args, **options):
+        yield from self.shelf.take(self.version).stream(*args, **options)
+
+    def plan(self, *args, **options):
+        yield from self.shelf.take(self.shelf.newest).plan(*args, **options)
+
+    def write(self, *args, **options):  # only the newest one can
+        yield from self.shelf.take(self.shelf.newest).write(*args, **options)
+
+
 class OnlineApp(App):
     """The normal app, living for one request, filled with the data the browser sent."""
     online = True
@@ -53,13 +89,18 @@ class OnlineApp(App):
             self.store.load(docs)
         except (KeyError, TypeError, ValueError, AttributeError):
             raise Problem("Your saved data couldn't be read.") from None
-        self.studio = Studio(self.store, Path("/nonexistent"), None, first=DEPLOY)
-        self.bot, self.talking = bot, talking
+        self.studio = Studio(self.store, OLDER, None, first=DEPLOY)
+        self.bot, self.talking = bot.at(self.studio.active()) if hasattr(bot, "at") else bot, talking
         self.first_project()
 
     def act(self, name, data):
-        if name in ("train", "stop_training", "use_version"):
+        if name in ("train", "stop_training"):
             raise Problem("Training needs a bigger computer than this link runs on.")
+        if name == "use_version":  # the browser remembers it
+            if data.get("version") not in self.studio.versions():
+                raise Problem("That version doesn't exist.", 404)
+            self.store.set(version=data["version"])
+            return self.state()
         return super().act(name, data)
 
     def talk(self, data, again=False):
@@ -104,12 +145,13 @@ class OnlineHandler(Handler):
 
     def check(self):
         """Asks the model one fixed question and reports how long it took."""
-        bot, talking = self.app
+        shelf, talking = self.app
+        bot = shelf.at(VERSION)
         start = time.monotonic()
         with talking:
             waited = time.monotonic() - start
             text = "".join(value for kind, value in bot.stream([{"role": "user", "content": "Tell me a joke"}]))
-        self.send({"answer": text, "seconds": round(time.monotonic() - start - waited, 2), "loading": bot.seconds,
+        self.send({"answer": text, "seconds": round(time.monotonic() - start - waited, 2), "loading": shelf.lazy.seconds,
                    "cpu_seconds_used": round(time.process_time(), 1)})
 
     def answer(self, app, path, data):
@@ -129,7 +171,8 @@ class OnlineHandler(Handler):
 
 def main():
     from infinity_bot.small import SmallBot
-    bot = LazyBot(lambda: SmallBot(os.environ["MODEL_FILE"]))
+    newest = Path(os.environ["MODEL_FILE"])
+    bot = Shelf(lambda version: SmallBot(newest if version == VERSION else newest.with_name(f"infi-{version}.gguf")), VERSION)
     port = int(os.environ.get("PORT", 80))
     print(f"Listening on {port}", flush=True)
     serve((bot, threading.Lock()), port, "0.0.0.0", OnlineHandler).serve_forever()

@@ -13,7 +13,8 @@ RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/wh
 COPY infinity_bot infinity_bot
 COPY model model
 COPY deploy/shrink.py deploy/shrink.py
-RUN python deploy/shrink.py engine/vendor/llama.cpp /build/infi.gguf
+RUN python deploy/shrink.py engine/vendor/llama.cpp /build/infi.gguf \
+ && for v in model/older/*/; do python deploy/shrink.py engine/vendor/llama.cpp "/build/infi-$(basename "$v").gguf" --adapter "$v"; done
 
 FROM python:3.12-slim AS library
 RUN pip install --no-cache-dir pyarrow requests
@@ -26,12 +27,13 @@ FROM python:3.12-slim
 RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 && rm -rf /var/lib/apt/lists/*
 COPY --from=engine /engine /usr/local
 WORKDIR /app
-COPY --from=model /build/infi.gguf infi.gguf
+COPY --from=model /build/infi*.gguf ./
 COPY --from=library /build/library.db /build/listen.bin ./
 COPY infinity_bot infinity_bot
 COPY infinity_app infinity_app
 COPY data data
 COPY deploy deploy
+COPY model/older model/older
 COPY evaluate.py ./
 COPY web web
 ENV MODEL_FILE=/app/infi.gguf PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
