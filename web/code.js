@@ -17,6 +17,7 @@ const SCENE_NAMES = { tunnel: "Rushing discs", ribbon: "Flowing silk", steam: "A
 function load(key, other) { try { return JSON.parse(localStorage.getItem(key)) ?? other; } catch { return other; } }
 let sites = load("infinity-sites", []);
 let site = null, view = "new", busy = null, sideOpen = !small.matches, tab = "preview", file = "index.html", frame = null, ready = false, parts = { parts: [], part: 0 };
+let linked = { vercel: false, github: false }, repos = null;  // whether the owner's own accounts are connected
 let draft = { text: "", feeling: "", size: "website", repo: "", problem: "" }, report = null, picked = "index.html", phoneSize = false, wantsChat = true;
 document.documentElement.dataset.theme = (() => { try { return localStorage.getItem("theme") || ""; } catch { return ""; } })() || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
 function keep() { try { localStorage.setItem("infinity-sites", JSON.stringify(sites.slice(0, 40))); } catch { say("This browser's storage is full, so new changes aren't saved."); } }
@@ -285,8 +286,32 @@ async function drawCode() {
 async function openLink() {
   const link = await shareLink(), box = h("input", { class: "field", value: link, readonly: true, "aria-label": "Link", onclick: (e) => e.target.select() });
   const d = h("dialog", { onclose: () => d.remove() }, h("div", { class: "ask" }, h("h3", {}, "Your website's link"), box, h("p", { class: "soft small" }, "Anyone with this link can see the site. It holds this exact version, so get a new link after you change something."),
-    h("div", { class: "row" }, h("button", { class: "solid", onclick: () => copy(link) }, "Copy link"), h("a", { class: "line", href: link, target: "_blank", rel: "noopener" }, "Open it"), h("button", { class: "line", onclick: () => { d.close(); download(); } }, "Download the files"), h("span", { class: "gap" }), h("button", { class: "line", onclick: () => d.close() }, "Close"))));
+    linked.vercel && publishBox(),
+    h("div", { class: "row" }, h("button", { class: linked.vercel ? "line" : "solid", onclick: () => copy(link) }, "Copy link"), h("a", { class: "line", href: link, target: "_blank", rel: "noopener" }, "Open it"), h("button", { class: "line", onclick: () => { d.close(); download(); } }, "Download the files"), h("span", { class: "gap" }), h("button", { class: "line", onclick: () => d.close() }, "Close"))));
   document.body.append(d); d.showModal();
+}
+/** Puts the site in a Vercel project of its own, in the owner's account. */
+function publishBox() {
+  const box = h("div", { class: "own" }), mine = site;
+  const show = (state) => put(box, h("b", {}, mine.address ? "On your Vercel" : "Give it its own address"),
+    mine.address ? h("a", { href: mine.address, target: "_blank", rel: "noopener" }, mine.address.replace("https://", "")) : h("p", { class: "soft small" }, "Makes a new public project in your Vercel account, with a short address."),
+    h("button", { class: "solid", disabled: state === "busy", onclick: async () => {
+      show("busy");
+      try {
+        const files = Site.files(mine.plan, { motion: mine.motion, details: mine.details }, await code());
+        for (const f of Site.fontsUsed(files["style.css"])) files[`fonts/${f}.woff2`] = "";
+        const got = await (await post("/api/publish", { name: Site.parse(mine.plan).name, files, project: mine.project })).json();
+        Object.assign(mine, { project: (got.value || got).project, address: (got.value || got).address }); keep(); say("Your website is live.");
+      } catch (e) { say(e.message); }
+      show();
+    } }, state === "busy" ? "Publishing…" : mine.address ? "Publish the latest version" : "Publish to my Vercel"));
+  show(); return box;
+}
+async function sendFix(button) {
+  if (!confirm(`Infi will add a new branch to ${report.repo} and open a pull request. Your site doesn't change until you merge it. Go ahead?`)) return;
+  button.disabled = true; button.textContent = "Sending…"; const mine = report;
+  try { const got = await (await post("/api/repair", { repo: mine.repo, send: true })).json(); mine.pull = (got.value || got).address; } catch (e) { say(e.message); }
+  if (view === "fix" && report === mine) draw();
 }
 function drawFix() {
   const start = async () => {
@@ -295,15 +320,15 @@ function drawFix() {
     try { const got = await (await post("/api/repair", { repo: draft.repo, problem: draft.problem }, busy.signal)).json(); report = got.value || got; } catch (e) { if (e.name !== "AbortError") report = { error: e.message }; }
     busy = null; if (view === "fix") draw();
   };
-  const repo = h("input", { class: "field", value: draft.repo, placeholder: "github.com/name/repository", "aria-label": "GitHub repository", maxlength: 200, autocapitalize: "off", spellcheck: "false", oninput: () => draft.repo = repo.value, onkeydown: (e) => e.key === "Enter" && start() });
+  const repo = h("input", { class: "field", value: draft.repo, placeholder: "github.com/name/repository", "aria-label": "GitHub repository", maxlength: 200, list: "repos", autocapitalize: "off", spellcheck: "false", oninput: () => draft.repo = repo.value, onkeydown: (e) => e.key === "Enter" && start() });
   const box = field({ rows: 2, maxlength: 600, "aria-label": "What's wrong", placeholder: "What's wrong? For example: the menu goes off the screen on my phone" }, draft.problem, (v) => draft.problem = v, start);
   $("page").className = "start"; const r = report;
-  put($("page"), h("div", { class: "inner fix" }, h("h2", {}, "What needs fixing?"), h("div", { class: "box" }, repo, box, h("div", { class: "tools" }, h("span", { class: "gap" }), micFor(box), h("button", { id: "send", "aria-label": busy ? "Stop" : "Look for faults", onclick: () => busy ? busy.abort() : start() }, icon(busy ? "stop" : "up")))),
-    h("p", { class: "soft hint" }, "Works with public GitHub repositories. I look for common faults in the pages and styles: things too wide for phones, broken links and pictures, unclosed tags. I never change your repository."),
+  put($("page"), h("div", { class: "inner fix" }, h("h2", {}, "What needs fixing?"), h("datalist", { id: "repos" }, (repos || []).map((r) => h("option", { value: r.name }, r.private ? "Private" : "Public"))), h("div", { class: "box" }, repo, box, h("div", { class: "tools" }, h("span", { class: "gap" }), micFor(box), h("button", { id: "send", "aria-label": busy ? "Stop" : "Look for faults", onclick: () => busy ? busy.abort() : start() }, icon(busy ? "stop" : "up")))),
+    h("p", { class: "soft hint" }, `${linked.github ? "Works with your own repositories and any public one." : "Works with public GitHub repositories."} I look for common faults in the pages and styles: things too wide for phones, broken links and pictures, unclosed tags. Nothing changes in your repository unless you ask me to send the fix.`),
     busy && h("div", { class: "wait", role: "status" }, h("span", { class: "pulse" }), "Reading the files…"), r?.error && h("p", { class: "bad", role: "alert" }, r.error),
     r && !r.error && h("div", { class: "report" }, h("h3", {}, r.total ? `${r.total} ${r.total === 1 ? "thing" : "things"} to fix in ${r.repo}` : `No common faults found in ${r.repo}`),
       h("p", { class: "soft" }, `I read ${r.read} ${r.read === 1 ? "file" : "files"}. `, r.total ? (r.matched ? "The ones closest to what you described come first." : "") : "The problem may be in the scripts or on the server, which I can't check yet."),
-      r.changed.length > 0 && h("div", { class: "row" }, h("button", { class: "solid", onclick: () => give(zip(Object.fromEntries(r.changed.map((c) => [c.file, c.text]))), "fixed-files.zip") }, `Download ${r.changed.length} fixed ${r.changed.length === 1 ? "file" : "files"}`), h("span", { class: "soft small" }, "Put them in your repository in place of the old ones.")),
+      r.changed.length > 0 && h("div", { class: "row" }, linked.github && (r.pull ? h("a", { class: "line", href: r.pull, target: "_blank", rel: "noopener" }, "See the pull request") : h("button", { class: "solid", onclick: (e) => sendFix(e.currentTarget) }, "Send the fix to GitHub")), h("button", { class: linked.github ? "line" : "solid", onclick: () => give(zip(Object.fromEntries(r.changed.map((c) => [c.file, c.text]))), "fixed-files.zip") }, `Download ${r.changed.length} fixed ${r.changed.length === 1 ? "file" : "files"}`), h("span", { class: "soft small" }, "Put them in your repository in place of the old ones.")),
       r.faults.map((f) => h("div", { class: "fault" }, h("span", { class: f.fixed ? "tag" : "tag hand" }, f.fixed ? "Fixed" : "By hand"), h("div", {}, h("b", {}, f.title), h("p", {}, f.why), h("code", {}, `${f.file}, line ${f.line}`)))), r.total > r.faults.length && h("p", { class: "soft" }, `And ${r.total - r.faults.length} more like these.`),
       r.changed.map((c) => h("details", { class: "diff" }, h("summary", {}, `Changes in ${c.file}`), h("pre", {}, c.diff.map((l) => h("span", { class: l[0] === "+" ? "plus" : l[0] === "-" ? "minus" : "" }, l + "\n"))))))));
   if (!small.matches && !draft.repo) repo.focus();
@@ -318,3 +343,7 @@ function draw() {
 small.addEventListener("change", () => { sideOpen = !small.matches; draw(); });
 for (const s of sites) if (s.stage === "planning") { s.stage = s.plan ? "design" : "failed"; delete s.growing; if (!s.plan) s.chat.push({ role: "infi", text: "This one was interrupted.", retry: true }); }
 draw();
+post("/api/accounts", {}).then((a) => a.json()).then(async (got) => {
+  linked = got.value || got; if (view === "fix" && !busy) draw();
+  if (linked.github) { const list = await (await post("/api/repositories", {})).json(); repos = (list.value || list).repos; if (view === "fix" && !busy) draw(); }
+}).catch(() => { /* the page works without them */ });

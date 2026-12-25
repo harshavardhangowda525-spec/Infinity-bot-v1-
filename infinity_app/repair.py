@@ -1,6 +1,7 @@
 """Looks through a website's files on GitHub for common faults and writes the fix. These are plain rules, not the model."""
 import difflib
 import io
+import os
 import posixpath
 import re
 import zipfile
@@ -8,6 +9,7 @@ from html.parser import HTMLParser
 
 import requests
 
+from . import accounts
 from .problem import Problem
 
 REPO = re.compile(r"^(?:https?://)?(?:www\.)?(?:github\.com/)?([\w.-]{1,60})/([\w.-]{1,100}?)(?:\.git)?(?:/.*)?$")
@@ -23,9 +25,13 @@ WORDS = {"phone": "phone mobile wide side overflow scroll cut screen small respo
 def fetch(owner, repo):
     """All files of the main branch: {path: bytes or None}. None means the file is there but wasn't read."""
     try:
-        with requests.get(f"https://codeload.github.com/{owner}/{repo}/zip/HEAD", timeout=25, stream=True) as answer:
+        key = os.environ.get("GITHUB_TOKEN")
+        address = f"{accounts.GITHUB}/repos/{owner}/{repo}/zipball" if key else f"https://codeload.github.com/{owner}/{repo}/zip/HEAD"
+        with requests.get(address, timeout=25, stream=True, headers={"Authorization": f"Bearer {key}"} if key else {}) as answer:
+            if answer.status_code in (401, 403) and key:
+                raise Problem("GitHub didn't accept the key. Check that it's still valid and may open this repository.", 502)
             if answer.status_code == 404:
-                raise Problem("I can't find that repository. Check the name, and that it's public: I can't open private ones yet.", 404)
+                raise Problem("I can't find that repository. Check the name, and that it's public or that the GitHub key may open it.", 404)
             answer.raise_for_status()
             data = b""
             for part in answer.iter_content(1 << 16):
@@ -172,7 +178,8 @@ def look(path, text, files):
     return faults, text
 
 
-def check(repo, problem=""):
+def check(repo, problem="", send=False):
+    """Looks through the repository. send=True also opens a pull request with the fixes."""
     found = REPO.match(repo.strip())
     if not found or set(found[2]) <= {"."} or set(found[1]) <= {"."}:
         raise Problem("Write it like name/repository, or paste its GitHub address.")
@@ -194,6 +201,10 @@ def check(repo, problem=""):
             changed.append({"file": path, "text": new, "diff": [d[:240] for d in diff[:80]]})
     if not read:
         raise Problem("I found no web pages or styles in that repository.")
+    if send:
+        if not changed:
+            raise Problem("There is nothing I can fix by myself there.")
+        return accounts.send_fix(owner, name, changed, sum(f["fixed"] for f in faults))
     asked = set(re.findall(r"[a-z0-9]+", problem.lower()))
     rank = {group: -len(asked & set(words.split())) for group, words in WORDS.items()}
     order = sorted(range(len(faults)), key=lambda i: (rank[faults[i]["group"]], not faults[i]["fixed"], i))

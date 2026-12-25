@@ -45,9 +45,19 @@ animations are written by hand. Things only you know, such as your address, show
 A shared link holds the whole website in the part after the `#`, which browsers don't send to the server. Anyone with the link can
 see it. The page that opens these links is `web/stage.html`, hosted as its own small public project.
 
-**Fix a website** reads a public GitHub repository and looks for common faults: parts too wide for phones, broken links and
-pictures, unclosed tags and so on. These are rules in `infinity_app/repair.py`, not the model. You download the fixed files;
-the repository is never changed.
+**Fix a website** reads a GitHub repository and looks for common faults: parts too wide for phones, broken links and
+pictures, unclosed tags and so on. These are rules in `infinity_app/repair.py`, not the model. You can download the fixed files.
+
+### Connect your own Vercel and GitHub
+
+Set these where the app runs (on Vercel: the project's Environment Variables, marked Sensitive). Never put them in the code.
+
+| Setting | What Infi can then do |
+|---|---|
+| `VERCEL_TOKEN`, `VERCEL_TEAM` | **Publish to my Vercel**: gives a finished website its own public project and address. It only touches projects it made (`infi-site-...`) |
+| `GITHUB_TOKEN` | Open your private repositories, and **Send the fix to GitHub**: a new branch and a pull request. Your site changes only when you merge it |
+
+Anyone who can open the app can use these buttons, so keep the address behind a login.
 
 ## Put it online
 

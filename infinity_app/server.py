@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 from infinity_bot.config import MODEL_NAME, ROOT, build_context
 from infinity_bot.talk import tool_call_message
 
-from . import listen, repair
+from . import accounts, listen, repair
 from .problem import Problem
 from .store import Store
 from .studio import Studio
@@ -196,7 +196,7 @@ class App:
             return {"text": listen.write_down(data.get("sound"))}
 
     def repair(self, data):
-        return repair.check(clean(data.get("repo"), "The repository", 200), str(data.get("problem") or "")[:600])
+        return repair.check(clean(data.get("repo"), "The repository", 200), str(data.get("problem") or "")[:600], send=data.get("send") is True)
 
     # ---- changing things
     def act(self, name, data):
@@ -354,6 +354,12 @@ class Handler(BaseHTTPRequestHandler):
             self.stream(app.plan(data))
         elif path == "/api/hear":
             self.send(app.hear(data))
+        elif path == "/api/accounts":
+            self.send(accounts.ready())
+        elif path == "/api/repositories":
+            self.send(accounts.repositories())
+        elif path == "/api/publish":
+            self.send(accounts.publish(data.get("name"), data.get("files"), str(data.get("project") or "")))
         elif path == "/api/repair":
             self.send(app.repair(data))
         elif path == "/api/search":

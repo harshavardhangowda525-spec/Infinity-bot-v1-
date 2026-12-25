@@ -1,5 +1,6 @@
 """Checks the app with a pretend model, so they run in seconds."""
 import json
+import os
 import sys
 import tempfile
 import threading
@@ -8,8 +9,10 @@ import unittest
 import urllib.error
 import urllib.request
 from pathlib import Path
+from unittest.mock import patch
 
 from data.test_questions import TEST
+from infinity_app import accounts
 from infinity_app.online import OnlineHandler
 from infinity_app.server import App, serve
 from infinity_bot.config import VERSION
@@ -202,6 +205,47 @@ class AppTests(unittest.TestCase):
             events = [json.loads(line) for line in urllib.request.urlopen(request)]
             self.assertEqual([e["type"] for e in events], ["line", "plan", "done"])
         self.assertFalse(self.app.talking.locked())
+
+    def test_publishing_only_touches_infis_own_projects(self):
+        calls = []
+
+        class Answer:
+            def __init__(self, status, value):
+                self.status_code, self.ok, self.value, self.text = status, status < 400, value, ""
+
+            def json(self):
+                return self.value
+
+        def fake(method, url, **options):
+            calls.append((method, url.split("vercel.com")[1], options.get("json"), options["headers"]))
+            if "/projects/" in url:
+                return Answer(404, {})
+            return Answer(200, {"id": "d", "readyState": "READY", "url": "x", "alias": ["long-name.vercel.app", "a.vercel.app"]})
+
+        with patch.dict(os.environ, {"VERCEL_TOKEN": "secret-key"}), patch("requests.request", fake):
+            body = {"name": "Crumb Yard", "files": {"index.html": "<p>", "fonts/figtree.woff2": ""}, "project": "someone-elses-project"}
+            status, text = self.call("/api/publish", body)
+            self.assertEqual((status, json.loads(text)["address"]), (200, "https://a.vercel.app"))
+            self.assertTrue(calls[1][2]["name"].startswith("infi-site-crumb-yard-"))
+            self.assertNotIn("someone-elses-project", json.dumps([c[:3] for c in calls]))
+            self.assertNotIn("secret-key", text + self.call("/api/accounts", {})[1])
+            self.assertEqual(self.call("/api/publish", {**body, "files": {"index.html": "", "../x.js": ""}})[0], 400)
+        with patch.dict(os.environ, {"VERCEL_TOKEN": ""}):
+            self.assertEqual(self.call("/api/publish", body)[0], 501)
+
+    def test_fixes_go_to_a_new_branch(self):
+        calls = []
+
+        def fake(method, path, **options):
+            calls.append((method, path, options.get("json")))
+            value = {"default_branch": "main", "object": {"sha": "s"}, "tree": {"sha": "t"}, "sha": "n", "html_url": "https://github.com/a/b/pull/1"}
+            return type("Answer", (), {"ok": True, "json": lambda self: value})()
+
+        with patch.object(accounts, "github", fake):
+            self.assertEqual(accounts.send_fix("a", "b", [{"file": "x.css", "text": "y"}], 1)["address"], "https://github.com/a/b/pull/1")
+        writes = [(path, body) for method, path, body in calls if method != "GET"]
+        self.assertEqual([p.split("/a/b")[1] for p, _ in writes], ["/git/trees", "/git/commits", "/git/refs", "/pulls"])
+        self.assertTrue(writes[2][1]["ref"].startswith("refs/heads/infi/fix-"))
 
     def test_bad_input_is_explained(self):
         self.assertEqual(self.talk(text="  ")[0], 400)
