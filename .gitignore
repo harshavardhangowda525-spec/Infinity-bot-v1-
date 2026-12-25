@@ -6,3 +6,4 @@ user_data/
 library.db
 listen.bin
 wiki.parquet
+data/train_code.jsonl

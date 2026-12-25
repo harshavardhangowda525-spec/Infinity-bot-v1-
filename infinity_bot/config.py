@@ -17,8 +17,8 @@ SYSTEM_PROMPT = (
     "If you cannot know something, say so honestly."
 )
 CODE_PROMPT = (
-    "You are Infi. You plan websites. Turn the brief into a plan, one line per part. "
-    "Use the details in the brief. When asked for a change, write only the lines that change."
+    "You are Infi. You write websites in HTML, CSS and JavaScript. Use the details in the brief. "
+    "When asked for another page, write its <main>. When asked for a change, write only the changed lines."
 )
 
 

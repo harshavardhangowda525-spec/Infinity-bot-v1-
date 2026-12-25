@@ -8,7 +8,8 @@ import sys
 import time
 
 import torch
-from peft import LoraConfig, get_peft_model
+import torch.utils.checkpoint
+from peft import LoraConfig, PeftModel, get_peft_model
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
 from infinity_bot.config import ADAPTER_DIR, ANSWER_STARTS, BASE_MODEL, BASE_REVISION, ROOT, TRAIN_FILE, render
@@ -16,7 +17,7 @@ from infinity_bot.config import ADAPTER_DIR, ANSWER_STARTS, BASE_MODEL, BASE_REV
 IGNORE = -100
 FIRST_LAYER = 10  # the layers below keep what the base model knows, which also saves time
 ROOM = 3000  # tokens in one batch, so long lessons go in smaller groups
-LONGEST = 760  # tokens; a few very long chats would need twice the memory
+LONGEST = 2400  # tokens in one lesson
 CHECKPOINT = ROOT / "runs" / "checkpoint.pt"
 
 
@@ -98,9 +99,15 @@ def batch_loss(model, items, prefix, pad, device, autocast):
             cache = core.model(input_ids=ids[:1, :prefix], use_cache=True).past_key_values
         cache.batch_repeat_interleave(len(items))
         hidden = core.model(input_ids=ids[:, prefix:], attention_mask=mask, past_key_values=cache, use_cache=True)[0]
-        # Only score the positions that count: the vocabulary is large.
-        logits = core.lm_head(hidden[:, :-1][keep])
-    return torch.nn.functional.cross_entropy(logits.float(), targets[keep])
+        # Only score the positions that count, a few at a time: the vocabulary is large.
+        def part(some, right):
+            with torch.autocast(device_type=device, dtype=torch.bfloat16, enabled=autocast):
+                logits = core.lm_head(some)
+            return torch.nn.functional.cross_entropy(logits.float(), right, reduction="sum")
+
+        some, right = hidden[:, :-1][keep], targets[keep]
+        total = sum(torch.utils.checkpoint.checkpoint(part, some[i:i + 256], right[i:i + 256], use_reentrant=False) for i in range(0, len(right), 256))
+    return total / len(right)
 
 
 def main():
@@ -112,6 +119,8 @@ def main():
     parser.add_argument("--max-steps", type=int, default=0, help="stop early, for a speed test")
     parser.add_argument("--no-bf16", action="store_true")
     parser.add_argument("--lessons", help="JSON list of corrections from the app: [{q, a}]")
+    parser.add_argument("--data", default=str(TRAIN_FILE), help="the lessons to learn from")
+    parser.add_argument("--start", help="carry on from this trained folder instead of the untrained model")
     parser.add_argument("--resume", action="store_true", help="continue from the last checkpoint")
     parser.add_argument("--out", default=str(ADAPTER_DIR))
     args = parser.parse_args()
@@ -120,7 +129,7 @@ def main():
     rng = random.Random(0)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     tokenizer = AutoTokenizer.from_pretrained(BASE_MODEL, revision=BASE_REVISION)
-    with open(TRAIN_FILE, encoding="utf-8") as f:
+    with open(args.data, encoding="utf-8") as f:
         rows = [json.loads(line) for line in f]
     examples = [(*encode(tokenizer, row["messages"], row.get("context", ""), row.get("code", False), row.get("given", False)), row.get("code", False)) for row in rows]
     examples = [e for e in examples if len(e[0]) <= LONGEST]
@@ -133,7 +142,7 @@ def main():
             training += [(*encode(tokenizer, messages), False) for messages in lesson_chats(json.load(f))]
 
     model = AutoModelForCausalLM.from_pretrained(BASE_MODEL, revision=BASE_REVISION, dtype=torch.float32 if args.no_bf16 else torch.bfloat16)
-    model = get_peft_model(model, LoraConfig(
+    model = PeftModel.from_pretrained(model, args.start, is_trainable=True) if args.start else get_peft_model(model, LoraConfig(
         r=args.rank, lora_alpha=args.rank * 2, lora_dropout=0.05, task_type="CAUSAL_LM",
         layers_to_transform=list(range(FIRST_LAYER, model.config.num_hidden_layers)),
         target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]))
