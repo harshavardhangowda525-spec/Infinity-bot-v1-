@@ -23,7 +23,8 @@ class SmallBot(Talker):
     def tokens(self, messages, context, code, reply=False):
         return self.model.tokenize(render(messages, context, code, reply).encode(), add_bos=False, special=True)
 
-    def _pieces(self, messages, context, sample, stop, max_new_tokens=400, code=False):
+    def _pieces(self, messages, context, sample, stop, max_new_tokens=400, code=False, begun=""):
+        begun = self.model.tokenize(begun.encode(), add_bos=False) if begun else []
         room = self.model.n_ctx() - max_new_tokens
         while True:
             tokens = self.tokens(messages, context, code, True)
@@ -36,7 +37,10 @@ class SmallBot(Talker):
             if later is None:
                 break
             messages = messages[later:]  # too long: forget the oldest question
-        tokens = tokens[-room:]
+        tokens = tokens[-room:] + begun
+        max_new_tokens -= len(begun)
+        if max_new_tokens < 1:
+            return
         start, state = self.ready[code]
         if self.model.input_ids[:len(start)].tolist() != start or self.model.n_tokens < len(start):
             self.model.load_state(state)  # switching between chatting and planning

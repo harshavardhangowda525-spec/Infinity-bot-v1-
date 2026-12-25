@@ -63,6 +63,23 @@ class CodeTests(unittest.TestCase):
 
 
 class LongTests(unittest.TestCase):
+    def test_carries_on_when_time_is_up(self):
+        page = "<!DOCTYPE html>\n<style>\na{}\n</style>\n<body>\n<main>\n<p>Hi</p>\n</main>\n</body>\n</html>"
+
+        class Slow(Talker):
+            def _pieces(self, *args, **options):
+                yield from page[len(args[6]):]
+        begun, goes = "", 0
+        while goes < 200:
+            goes += 1
+            events = list(Slow().write("A gym", begun=begun, until=0.001))
+            begun += "".join(text for kind, text in events if kind == "text")
+            if events[-1][0] == "code":
+                break
+            self.assertEqual(events[-1][0], "more")
+        self.assertEqual(events[-1], ("code", page))
+        self.assertGreater(goes, 50)
+
     def test_long_messages(self):
         from data.long_briefs import lessons as long_lessons
         some = long_lessons(40, seed=3)

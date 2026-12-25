@@ -44,15 +44,19 @@ class Bot(Talker):
         new_tokens = output[:, batch["input_ids"].shape[1]:]
         return [text.strip() for text in self.tokenizer.batch_decode(new_tokens, skip_special_tokens=True)]
 
-    def _pieces(self, messages, context, sample, stop, max_new_tokens=400, code=False):
+    def _pieces(self, messages, context, sample, stop, max_new_tokens=400, code=False, begun=""):
         """Text of one assistant message, piece by piece, as it is written."""
         streamer = TextIteratorStreamer(self.tokenizer, skip_prompt=True, skip_special_tokens=True)
         failure = []
 
         def work():
             try:
+                batch = self._inputs([messages], [context], code)
+                if begun:
+                    more = self.tokenizer(begun, return_tensors="pt", add_special_tokens=False).to(self.device)
+                    batch = {key: torch.cat([batch[key], more[key]], 1) for key in ("input_ids", "attention_mask")}
                 with torch.inference_mode():
-                    self.model.generate(**self._inputs([messages], [context], code), max_new_tokens=max_new_tokens,
+                    self.model.generate(**batch, max_new_tokens=max_new_tokens,
                                         streamer=streamer, stopping_criteria=[StopWhen(stop)], **self._settings(sample))
             except Exception as error:  # hand it to the reader instead of leaving it waiting forever
                 failure.append(error)

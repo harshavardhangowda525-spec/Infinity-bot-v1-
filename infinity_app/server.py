@@ -2,6 +2,7 @@
 import json
 import sys
 import threading
+import time
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
@@ -66,6 +67,7 @@ def for_model(messages):
 class App:
     online = False
     patience = 0  # seconds to wait while another answer is being written
+    longest = 0  # seconds that writing code may take in one go; 0 means no limit
 
     def __init__(self, folder, load_bot, commands=None):
         folder.mkdir(parents=True, exist_ok=True)
@@ -186,13 +188,15 @@ class App:
 
     def write(self, data):
         """Writes a website in code: the homepage, then its other pages, and changes. The page keeps the code."""
+        until = time.monotonic() + self.longest if self.longest else None
         brief = clean(data.get("brief"), "Your message")
         code = str(data.get("code") or "")[:20_000]
         page = clean(data.get("page"), "The page name", 60) if code and data.get("page") else ""
         change = clean(data.get("change"), "Your message", 600) if code and not page else ""
         if not self.talking.acquire(timeout=self.patience):
             raise Problem("Infi is still busy. Wait for it to finish.", 409)
-        events = self._planning(self.bot.write(brief, code, page, change, sample=data.get("again") is True))
+        events = self._planning(self.bot.write(brief, code, page, change, sample=data.get("again") is True,
+                                               begun=str(data.get("begun") or "")[:20_000], until=until))
         next(events)
         return events
 

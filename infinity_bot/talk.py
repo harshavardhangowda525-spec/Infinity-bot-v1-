@@ -2,6 +2,7 @@
 import json
 import re
 import threading
+import time
 
 from . import plan
 from .edits import apply, finish, finish_main
@@ -45,7 +46,7 @@ def trim(messages):
 class Talker:
     """An engine adds `_pieces`, which writes one assistant message bit by bit."""
 
-    def _pieces(self, messages, context, sample, stop, max_new_tokens=400, code=False):
+    def _pieces(self, messages, context, sample, stop, max_new_tokens=400, code=False, begun=""):
         raise NotImplementedError
 
     def stream(self, messages, context="", zone=None, live=True, sample=False, stop=None):
@@ -100,17 +101,21 @@ class Talker:
         else:
             yield "plan", plan.write(plan.tidy(new, brief, several(new) if old else whole))
 
-    def write(self, brief, code="", page="", change="", sample=False, stop=None):
+    def write(self, brief, code="", page="", change="", sample=False, stop=None, begun="", until=None):
         """Write a homepage, another page of it, or a change to it, as code.
 
-        Yields ("text", piece) while writing, then ("code", finished) or ("say", words) if it didn't work out."""
+        Yields ("text", piece) while writing, then ("code", finished) or ("say", words) if it didn't work out.
+        `until` is the time to stop for now, with ("more", ""): the next call carries on from `begun`, the text so far."""
         messages, stop = [{"role": "user", "content": brief}], stop or threading.Event()
         if code:
             messages += [{"role": "assistant", "content": code}, {"role": "user", "content": f"Write the {page} page." if page else change}]
-        text = ""
-        for piece in self._pieces(messages, "", sample, stop, 700 if code else 2400, True):
+        text = begun
+        for piece in self._pieces(messages, "", sample, stop, 700 if code else 2400, True, begun):
             text += piece
             yield "text", piece
+            if until and time.monotonic() > until:
+                yield "more", ""
+                return
         if not code or page:
             done = finish_main(text) if page else finish(text)
             yield ("code", done) if done else ("say", "I lost my way in that code. Please try again.")

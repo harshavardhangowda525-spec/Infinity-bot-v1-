@@ -151,9 +151,11 @@ async function write(mine, body, name) {
   await Written.ready().catch(() => { /* the page still works in plain letters */ });
   draw();
   try {
-    const reader = (await post("/api/write", body, work.signal)).body.pipeThrough(new TextDecoderStream()).getReader();
+    for (let go = 0; !result && go < 8; go++) {  // a long page takes a few goes: each one carries on where the last one stopped
+    const before = live.text.length;
+    const reader = (await post("/api/write", { ...body, begun: live.text }, work.signal)).body.pipeThrough(new TextDecoderStream()).getReader();
     for (let rest = ""; ;) {
-      const { done, value } = await reader.read(); if (done) break;
+      const { done, value } = await reader.read().catch((e) => { if (e.name === "AbortError" || live.text.length === before) throw e; return { done: true }; }); if (done) break;
       const rows = (rest + value).split("\n"); rest = rows.pop();
       for (const row of rows.filter(Boolean)) {
         const event = JSON.parse(row);
@@ -164,6 +166,8 @@ async function write(mine, body, name) {
       if (site !== mine || view !== "site") continue;
       drawLive();
       const part = live.change ? "" : Written.soFar(live.text); if (part !== shown) { shown = part; paint(true); }
+    }
+    if (live.text.length === before) break;
     }
     if (!result) throw new Error("The connection dropped before the code was finished. Please try again.");
   } finally { if (busy === work) busy = null; live = null; }
