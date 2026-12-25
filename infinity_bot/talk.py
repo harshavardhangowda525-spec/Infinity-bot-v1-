@@ -4,6 +4,7 @@ import re
 import threading
 
 from . import plan
+from .edits import apply, finish, finish_main
 from .tools import run_tool
 
 TOOL_TAG = "<tool_call>"
@@ -98,6 +99,27 @@ class Talker:
             yield "say", said or "I couldn't tell what to change. Try naming the part, like the headline, the colour or a page."
         else:
             yield "plan", plan.write(plan.tidy(new, brief, several(new) if old else whole))
+
+    def write(self, brief, code="", page="", change="", sample=False, stop=None):
+        """Write a homepage, another page of it, or a change to it, as code.
+
+        Yields ("text", piece) while writing, then ("code", finished) or ("say", words) if it didn't work out."""
+        messages, stop = [{"role": "user", "content": brief}], stop or threading.Event()
+        if code:
+            messages += [{"role": "assistant", "content": code}, {"role": "user", "content": f"Write the {page} page." if page else change}]
+        text = ""
+        for piece in self._pieces(messages, "", sample, stop, 700 if code else 2100, True):
+            text += piece
+            yield "text", piece
+        if not code or page:
+            done = finish_main(text) if page else finish(text)
+            yield ("code", done) if done else ("say", "I lost my way in that code. Please try again.")
+            return
+        new = apply(code, text.strip())
+        if new is None or new == code or finish(new) != new:
+            yield "say", "I couldn't tell what to change. Try naming the part, like the headline, the colour or the button."
+        else:
+            yield "code", new
 
     def reply(self, messages, context=""):
         """Answer the last user message in one go. Adds every new message to `messages`."""

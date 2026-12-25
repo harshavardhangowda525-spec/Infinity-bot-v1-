@@ -224,6 +224,15 @@ class AppTests(unittest.TestCase):
             self.assertEqual([e["type"] for e in events], ["line", "plan", "done"])
         self.assertFalse(self.app.talking.locked())
 
+    def test_code_is_streamed_and_shown_in_a_sealed_page(self):
+        self.app.bot.write = lambda *args, **options: (x for x in [("text", "<html>"), ("code", "<html></html>")])
+        for _ in range(2):  # the second one only works if the first freed the lock
+            request = urllib.request.Request(f"http://127.0.0.1:{self.port}/api/write", b'{"brief": "A gym"}', {"Content-Type": "application/json"})
+            with urllib.request.urlopen(request) as answer:
+                self.assertEqual([json.loads(line)["type"] for line in answer], ["text", "code", "done"])
+        with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/draft.html") as page:
+            self.assertIn("sandbox allow-scripts; default-src 'none'", page.headers["Content-Security-Policy"])
+
     def test_publishing_only_touches_infis_own_projects(self):
         calls = []
 

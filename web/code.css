@@ -52,3 +52,11 @@ a.line{display:inline-flex;align-items:center;color:inherit;text-decoration:none
 @media(prefers-reduced-motion:reduce){.mic,.pulse{animation:none!important}.feel{transition:none}}
 .own{display:grid;gap:8px;justify-items:start;border:1px solid var(--line);border-radius:16px;padding:14px 16px}.own b{font-weight:500}.own a{color:var(--acc);overflow-wrap:anywhere}
 .inner.talking{max-width:760px;margin-top:32px}#lobby{display:flex;flex-direction:column;gap:20px;padding-bottom:26px}#lobby .me{align-self:flex-end}#lobby .said{font-size:17px;line-height:1.6;white-space:pre-wrap}#lobby .row{margin-top:14px}
+#both{flex:1;min-height:0;display:flex}#both[hidden],.writing.only #view{display:none!important}.writing #view{animation:in .5s}@keyframes in{from{opacity:0}}#both #view{min-width:0}#both.writing #view{flex:1.15;padding-left:0}
+#pen{flex:1;min-width:0;display:flex;flex-direction:column;margin:0 12px 12px;border:1px solid var(--line);border-radius:14px;background:var(--bg);overflow:hidden}#pen[hidden]{display:none}#livename{flex:none;padding:9px 18px;border-bottom:1px solid var(--line);font-size:14px;color:var(--soft)}
+#pen pre,#code pre{counter-reset:n}.ln{display:block;position:relative;padding-left:44px;min-height:1.65em}.ln::before{counter-increment:n;content:counter(n);position:absolute;left:0;width:28px;text-align:right;color:var(--soft);opacity:.6;user-select:none}.ln i{font-style:normal}
+.ln .tg{color:#ff8f6b}.ln .st{color:#8fd6a0}.ln .nu{color:#f2c063}.ln .kw{color:#c3a6ff}.ln .pr{color:#8cc4ff}[data-theme=light] .ln .tg{color:#b83a12}[data-theme=light] .ln .st{color:#1c6b38}[data-theme=light] .ln .nu{color:#7d5600}[data-theme=light] .ln .kw{color:#6335b8}[data-theme=light] .ln .pr{color:#0d5aa3}
+.now{white-space:pre-wrap}.now::after{content:"";display:inline-block;width:8px;height:1.1em;vertical-align:-.2em;background:var(--acc);animation:pulse 1s infinite}
+@media(max-width:1180px){#both.writing{flex-direction:column}#both.writing #view{flex:1;padding:0 12px 12px}#pen{margin:0 12px 12px}}
+@media(max-width:860px){#both.writing #view{padding:0}#pen{margin:0 8px 8px}}
+@media(prefers-reduced-motion:reduce){.now{white-space:pre-wrap}.now::after{animation:none}}

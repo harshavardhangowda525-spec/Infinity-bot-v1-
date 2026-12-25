@@ -17,11 +17,14 @@ from .studio import Studio
 WEB = ROOT / "web"
 FILES = {"/": ("index.html", "text/html; charset=utf-8"), "/code": ("code.html", "text/html; charset=utf-8"), "/app.js": ("app.js", "text/javascript; charset=utf-8"),
          "/style.css": ("style.css", "text/css; charset=utf-8"), "/geist.woff2": ("geist.woff2", "font/woff2")}
-for _name in ("code.js", "mic.js", "code.css", "site.js", "motion.js", "intent.js", "stage.js", "stage.html"):
+for _name in ("code.js", "mic.js", "code.css", "site.js", "motion.js", "intent.js", "stage.js", "stage.html", "written.js", "draft.html"):
     FILES["/" + _name] = (_name, {"js": "text/javascript", "css": "text/css", "html": "text/html"}[_name.split(".")[1]] + "; charset=utf-8")
 for _font in (WEB / "fonts").glob("*.woff2"):
     FILES["/fonts/" + _font.name] = ("fonts/" + _font.name, "font/woff2")
 MAX_TEXT = 4_000
+POLICY = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'"
+# Websites that Infi wrote run in a sealed frame: their scripts can't reach this app, its data or the internet.
+SEALED = "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data:; frame-src 'self'; frame-ancestors 'self'"
 
 
 def clean(value, what, limit=MAX_TEXT):
@@ -181,6 +184,18 @@ class App:
         next(events)  # step inside, so that closing it always frees the lock
         return events
 
+    def write(self, data):
+        """Writes a website in code: the homepage, then its other pages, and changes. The page keeps the code."""
+        brief = clean(data.get("brief"), "Your message", 1_500)
+        code = str(data.get("code") or "")[:20_000]
+        page = clean(data.get("page"), "The page name", 60) if code and data.get("page") else ""
+        change = clean(data.get("change"), "Your message", 600) if code and not page else ""
+        if not self.talking.acquire(timeout=self.patience):
+            raise Problem("Infi is still busy. Wait for it to finish.", 409)
+        events = self._planning(self.bot.write(brief, code, page, change, sample=data.get("again") is True))
+        next(events)
+        return events
+
     def _planning(self, stream):
         try:
             yield None
@@ -300,12 +315,12 @@ class Handler(BaseHTTPRequestHandler):
         origin = self.headers.get("Origin")
         return self.headers.get("Host") in hosts and (origin is None or urlsplit(origin).netloc in hosts)
 
-    def head(self, status, kind, length=None):
+    def head(self, status, kind, length=None, policy=POLICY):
         self.send_response(status)
         self.send_header("Content-Type", kind)
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'")
+        self.send_header("Content-Security-Policy", policy)
         if length is None:
             self.send_header("Transfer-Encoding", "chunked")
         else:
@@ -348,7 +363,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in FILES:
             name, kind = FILES[path]
             body = self.page(name)
-            self.head(200, kind, len(body))
+            self.head(200, kind, len(body), SEALED if name == "draft.html" else POLICY)
             self.wfile.write(body)
         elif path.startswith("/api/") and self.app:
             self.answer(self.app, path, {})
@@ -379,6 +394,8 @@ class Handler(BaseHTTPRequestHandler):
             self.stream(app.talk(data, again=path == "/api/again"))
         elif path == "/api/plan":
             self.stream(app.plan(data))
+        elif path == "/api/write":
+            self.stream(app.write(data))
         elif path == "/api/reply":
             self.stream(app.reply(data))
         elif path == "/api/hear":

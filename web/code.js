@@ -1,5 +1,6 @@
 "use strict";
-/* The Code page. Infi writes a short plan for a website; site.js draws it. Sites are kept in this browser. */
+/* The Code page. Infi writes websites as code, line by line. Sites are kept in this browser.
+   Sites made before that have a plan instead of code, and site.js draws those. */
 const SHARE = "https://infinity-sites-infi.vercel.app/";  // shows a website whose plan is in the link
 const $ = (id) => document.getElementById(id);
 const small = matchMedia("(max-width: 860px)");
@@ -17,6 +18,7 @@ const SCENE_NAMES = { tunnel: "Rushing discs", ribbon: "Flowing silk", steam: "A
 function load(key, other) { try { return JSON.parse(localStorage.getItem(key)) ?? other; } catch { return other; } }
 let sites = load("infinity-sites", []);
 let site = null, view = "new", busy = null, sideOpen = !small.matches, tab = "preview", file = "index.html", frame = null, ready = false, parts = { parts: [], part: 0 };
+let live = null;  // the code being written right now: { site, file, text }
 let lobby = [], waiting = null;  // talk before there is a website, and what Infi just asked about
 let linked = { vercel: false, github: false }, repos = null;  // whether the owner's own accounts are connected
 let draft = { text: "", feeling: "", size: "website", repo: "", problem: "" }, report = null, picked = "index.html", phoneSize = false, wantsChat = true;
@@ -114,8 +116,8 @@ async function plan(body, onLine) {
   return result;
 }
 const note = (text, more = {}) => site.chat.push({ role: "infi", text, ...more });
-function remember() { if (site.plan) site.past = [...(site.past || []), { plan: site.plan, details: site.details, motion: site.motion }].slice(-20); }
-function changed() { site.name = Site.parse(site.plan).name; site.when = Date.now(); keep(); }
+function remember() { if (site.plan) site.past = [...(site.past || []), { plan: site.plan, details: site.details, motion: site.motion }].slice(-20); if (site.code) site.past = [...(site.past || []), { code: site.code, mains: { ...site.mains }, details: site.details }].slice(-8); }
+function changed() { site.name = site.code ? nameIn(site.code) : Site.parse(site.plan).name; site.when = Date.now(); keep(); }
 
 async function create(text, again) {
   if (busy) return;
@@ -127,31 +129,72 @@ async function create(text, again) {
     sites.unshift(site); draft.text = ""; lobby = []; waiting = null;
   }
   view = "site"; tab = "preview"; file = "index.html"; wantsChat = true;
-  const mine = site, before = again ? site.plan : "", lines = [];
-  if (again) { remember(); mine.plan = ""; }
+  const mine = site; if (again && mine.code) remember();
+  if (small.matches) wantsChat = false;  // watch the code appear
   try {
-    const got = await plan({ brief: mine.brief, whole: mine.size === "website", again: !!again }, (part, words) => {
-      lines.push(`${part}: ${words}`); mine.growing = lines.join("\n");
-      if (site !== mine) return;
-      drawChat(); if (["line", "step", "button"].includes(part) || part === "offer" && lines.filter((l) => l.startsWith("offer")).length === 3) paint(part !== "line");
-    });
-    mine.plan = got.text; mine.stage = mine.straight ? "built" : "design"; delete mine.growing;
-    const p = Site.parse(mine.plan), was = site; site = mine;
-    if (mine.straight) note(`Built: ${p.pages.length === 1 ? "the homepage" : p.pages.length + " pages"}. ${gaps(p)}`, { built: true });
-    else note(`Here's the design: ${look(p)}. The words and pages are ready to change too. Do you like it?`, { ask: true });
-    changed(); site = was;
+    const got = await write(mine, { brief: mine.brief, again: !!again }, "index.html");
+    mine.code = got; mine.mains = {}; delete mine.plan; mine.stage = "design";
+    const others = Object.keys(Written.titles(got)).length;
+    mine.chat.push(others && !mine.straight ? { role: "infi", text: `Here's your homepage. I wrote every line of it. Do you like it? Then I'll write the other ${others === 1 ? "page" : others + " pages"}.`, ask: true } : { role: "infi", text: `Here's your homepage. I wrote every line of it. ${missing(mine)}`, built: true });
+    if (!others) mine.stage = "built";
+    settle(mine);
   } catch (e) {
-    delete mine.growing; mine.plan ||= before; mine.stage = mine.plan ? (mine.stage === "planning" ? "design" : mine.stage) : "failed";
-    mine.chat.push({ role: "infi", text: e.name === "AbortError" ? "Stopped." : e.message, retry: !mine.plan }); keep();
+    mine.stage = mine.code || mine.plan ? (mine.stage === "planning" ? "design" : mine.stage) : "failed";
+    mine.chat.push({ role: "infi", text: e.name === "AbortError" ? "Stopped." : e.message, retry: !mine.code && !mine.plan }); keep();
   }
   draw(); if (site === mine) paint();
+  if (mine.straight && mine.stage === "design") return approve(mine);
+}
+/** Infi writes code: `file` shows up line by line. Gives back the finished code. */
+async function write(mine, body, name) {
+  const work = busy = new AbortController(); live = { site: mine, file: name, text: "", change: !!body.change }; let result = null, shown = "";
+  await Written.ready().catch(() => { /* the page still works in plain letters */ });
+  draw();
+  try {
+    const reader = (await post("/api/write", body, work.signal)).body.pipeThrough(new TextDecoderStream()).getReader();
+    for (let rest = ""; ;) {
+      const { done, value } = await reader.read(); if (done) break;
+      const rows = (rest + value).split("\n"); rest = rows.pop();
+      for (const row of rows.filter(Boolean)) {
+        const event = JSON.parse(row);
+        if (event.type === "error" || event.type === "say") throw new Error(event.text);
+        if (event.type === "code") result = event.text;
+        if (event.type === "text") live.text += event.text;
+      }
+      if (site !== mine || view !== "site") continue;
+      drawLive();
+      const part = live.change ? "" : Written.soFar(live.text); if (part !== shown) { shown = part; paint(true); }
+    }
+    if (!result) throw new Error("The connection dropped before the code was finished. Please try again.");
+  } finally { if (busy === work) busy = null; live = null; }
+  return result;
+}
+const nameIn = (code) => (code.match(/<nav>[\s\S]*?<b>([^<]*)<\/b>/)?.[1] || "My website").replace(/&amp;/g, "&");
+function settle(mine) { const was = site; site = mine; changed(); site = was; }
+function missing(mine) {
+  const words = { phone: "phone number", email: "email", address: "address", hours: "opening hours" }, all = [mine.code, ...Object.values(mine.mains || {})].join("");
+  const list = Written.gaps(Written.fill(all, mine.details)).map((k) => words[k]);
+  return list.length ? `The dashed boxes are things only you know. Tell me your ${list.join(", ").replace(/, ([^,]*)$/, " and $1")} and I'll put them in.` : "Everything you told me is in place.";
+}
+/** Writes the pages the homepage links to, one after the other. */
+async function writePages(mine) {
+  for (const [name, called] of Object.entries(Written.titles(mine.code))) {
+    if (mine.mains[name]) continue;
+    if (site === mine) file = name;
+    try { mine.mains[name] = await write(mine, { brief: mine.brief, code: mine.code, page: called }, name); settle(mine); }
+    catch (e) { mine.chat.push({ role: "infi", text: `${e.name === "AbortError" ? "Stopped" : e.message.replace(/\.$/, "")}. The ${called} page isn't written yet.`, more: true }); keep(); draw(); return paint(); }
+  }
+  mine.stage = "built"; const n = Object.keys(mine.mains).length + 1;
+  if (site === mine) file = "index.html";
+  mine.chat.push({ role: "infi", text: `All ${n} pages are written: Home, ${Object.values(Written.titles(mine.code)).join(", ")}. ${missing(mine)}`, built: true }); settle(mine); draw(); if (site === mine) paint();
 }
 const look = (p) => { const [mode, feeling, colour] = p.look.split(" "); return `${mode} and ${feeling}, in ${colour}, opening with ${SCENE_NAMES[p.scene]?.toLowerCase() || "moving words"}`; };
 function gaps(p) {
   const d = site.details, missing = [p.name === "none" && "name", !d.phone && !d.email && "phone or email", !d.address && "address", !d.hours && "opening hours"].filter(Boolean);
   return missing.length ? `The dashed boxes are things only you know. Tell me your ${missing.join(", ").replace(/, ([^,]*)$/, " and $1")} and I'll fill them in.` : "Everything you told me is in place.";
 }
-function approve() {
+function approve(mine = site) {
+  if (mine.code) { if (!busy) writePages(mine); return; }
   site.stage = "built"; const p = Site.parse(site.plan);
   note(`${p.pages.length === 1 ? "Your homepage is finished." : `All ${p.pages.length} pages are built: ${p.pages.join(", ")}.`} ${gaps(p)}`, { built: true });
   changed(); draw(); paint();
@@ -169,9 +212,18 @@ async function tell(text) {
   const found = detailsIn(text);
   if (Object.keys(found).length) {
     remember(); site.details = { ...site.details, ...found };
-    if (onlyDetails(text, found)) { note(`Added your ${Object.keys(found).join(" and ")}. ${gaps(Site.parse(site.plan))}`); changed(); draw(); return paint(true); }
+    if (onlyDetails(text, found)) { note(`Added your ${Object.keys(found).join(" and ")}. ${site.code ? missing(site) : gaps(Site.parse(site.plan))}`, { ask: site.code && site.stage === "design" }); changed(); draw(); return paint(true); }
   }
   const mine = site;
+  if (mine.code) {
+    try {
+      const got = await write(mine, { brief: mine.brief, code: mine.code, change: text }, "index.html"), n = got.split("\n").filter((l) => !mine.code.split("\n").includes(l)).length;
+      const was = site; site = mine; remember(); mine.code = got; site = was;
+      mine.chat.push({ role: "infi", text: `Changed. I rewrote ${n === 1 ? "one line" : n + " lines"} of the code.`, ask: mine.stage === "design" }); settle(mine);
+    } catch (e) { mine.chat.push({ role: "infi", text: e.name === "AbortError" ? "Stopped. Nothing changed." : e.message, ask: mine.stage === "design" }); keep(); }
+    draw(); if (site === mine) paint(true); return;
+  }
+  if (Intent.change(text)) { note("I made this one before I could write code. I can write it again from scratch, line by line.", { rewrite: true }); keep(); return draw(); }
   try {
     const got = await plan({ brief: mine.brief, plan: mine.plan, change: text });
     const was = site; site = mine;
@@ -201,17 +253,30 @@ function undo() { const last = site.past.pop(); if (!last) return; Object.assign
 
 // ---- the preview
 const options = () => ({ motion: site.motion, details: site.details, only: site.stage !== "built" });
+const isCode = () => !!site && (!!site.code || !site.plan);
 function paint(keepPlace) {
+  if (frame && ready && tab === "preview" && isCode()) {
+    const now = live?.site === site && !live.change ? live : null, part = now && Written.soFar(now.text);
+    if (now && now.file === "index.html") { if (part) frame.contentWindow.postMessage({ html: Written.preview({ code: part, details: site.details }, "index.html"), keep: true }, "*"); }
+    else if (site.code) frame.contentWindow.postMessage({ html: Written.preview(now ? { ...site, mains: { ...site.mains, [file]: part || "<main></main>" } } : site, file), keep: !!keepPlace }, "*");
+    return;
+  }
   const text = site?.plan || site?.growing; if (!frame || !ready || !text || tab !== "preview") return;
   frame.contentWindow.postMessage({ plan: text, options: options(), file, keep: !!keepPlace }, location.origin);
 }
 addEventListener("message", (e) => {
-  if (!frame || e.source !== frame.contentWindow || e.origin !== location.origin) return;
+  if (!frame || e.source !== frame.contentWindow) return;
+  if (isCode()) {  // the sealed preview only says that it's ready, or which link was pressed
+    if (e.data.draft === "ready") { ready = true; paint(); }
+    if (typeof e.data.to === "string" && !busy) { if (e.data.to === "index.html" || site.mains?.[e.data.to]) { file = e.data.to; paint(); drawBar(); } else say(Written.titles(site.code)[e.data.to] ? "That page isn't written yet." : "That link opens once the website is online."); }
+    return;
+  }
+  if (e.origin !== location.origin) return;
   if (e.data.stage === "ready") { ready = true; paint(); }
   if (e.data.stage === "at") { parts = e.data; if (file !== e.data.file) { file = e.data.file; drawBar(); } drawStrip(); }
 });
 async function code() { return (await fetch("/motion.js")).text(); }
-async function allFiles() { return Site.files(site.plan, options(), await code()); }
+async function allFiles() { if (site.code) return Written.files(site); return Site.files(site.plan, options(), await code()); }
 
 // ---- one zip, made here
 function zip(files) {
@@ -230,7 +295,7 @@ function give(blob, name) { const a = h("a", { href: URL.createObjectURL(blob), 
 async function download() {
   try {
     const files = await allFiles();
-    for (const f of Site.fontsUsed(files["style.css"])) files[`fonts/${f}.woff2`] = new Uint8Array(await (await fetch(`/fonts/${f}.woff2`)).arrayBuffer());
+    for (const f of site.code ? Written.fonts(site) : Site.fontsUsed(files["style.css"])) files[`fonts/${f}.woff2`] = new Uint8Array(await (await fetch(`/fonts/${f}.woff2`)).arrayBuffer());
     give(zip(files), (site.name === "none" ? "website" : site.name).toLowerCase().replace(/[^a-z0-9]+/g, "-") + ".zip"); say("Downloaded. Unzip it and open index.html.");
   } catch { say("The download didn't work. Please try again."); }
 }
@@ -253,7 +318,7 @@ function drawSide() {
       h("button", { class: "icon", "aria-label": `Delete ${title(s)}`, onclick: () => { if (!confirm(`Delete ${title(s)}? You can't get it back.`)) return; sites = sites.filter((x) => x !== s); keep(); s === site ? go("new") : draw(); } }, icon("close", 14)))) : h("p", { class: "soft small none" }, "The sites you make are kept in this browser.")),
     h("a", { class: "item", href: "/" }, icon("back"), h("span", {}, "Back to chat")));
 }
-const title = (s) => s.name && s.name !== "none" ? s.name : s.plan ? `My ${Site.parse(s.plan).kind}` : s.chat[0].text.slice(0, 40);
+const title = (s) => s.name && s.name !== "none" ? s.name : s.code ? "My website" : s.plan ? `My ${Site.parse(s.plan).kind}` : s.chat[0].text.slice(0, 40);
 function micFor(box) { const b = h("button", { class: "icon mic" }); Mic.attach(b, box, say); return b; }
 function grow(box) { box.style.height = "auto"; box.style.height = Math.min(box.scrollHeight, 220) + "px"; }
 function field(props, value, onText, onSend) {
@@ -266,7 +331,7 @@ function drawNew() {
   $("page").className = "start";
   put($("page"), h("div", { class: "inner" + (lobby.length ? " talking" : "") }, lobby.length ? h("div", { id: "lobby", "aria-live": "polite" }) : h("h2", {}, "What should we build?"),
     h("div", { class: "box" }, box, h("div", { class: "tools" }, h("div", { class: "seg", role: "group", "aria-label": "Size" }, pick("size", "website", "Whole website"), pick("size", "homepage", "Just the homepage")), h("span", { class: "gap" }), micFor(box), h("button", { id: "send", "aria-label": busy ? "Stop" : "Send", onclick: () => busy ? busy.abort() : start() }, icon(busy ? "stop" : "up")))),
-    h("p", { class: "soft hint" }, "When you ask for a website, you'll see the design first. I build the rest once you like it. ", h("button", { class: "text", onclick: () => { draft.text = EXAMPLES[(EXAMPLES.indexOf(draft.text) + 1) % EXAMPLES.length]; draw(); } }, "Use an example")),
+    h("p", { class: "soft hint" }, "When you ask for a website, I write the homepage's code in front of you. I write the other pages once you like it. ", h("button", { class: "text", onclick: () => { draft.text = EXAMPLES[(EXAMPLES.indexOf(draft.text) + 1) % EXAMPLES.length]; draw(); } }, "Use an example")),
     !lobby.length && h("div", { class: "feels", role: "group", "aria-label": "Feeling" }, FEELINGS.map(([f, about]) => h("button", { class: `feel ${f}`, "aria-pressed": String(draft.feeling === f), onclick: () => { draft.feeling = draft.feeling === f ? "" : f; draw(); } }, h("b", {}, f[0].toUpperCase() + f.slice(1)), h("span", {}, about)))),
     !lobby.length && h("p", { class: "soft hint" }, draft.feeling ? "Tap it again to let Infi choose." : "Pick a feeling, or let Infi choose from your words.")));
   if (lobby.length) drawLobby();
@@ -296,34 +361,59 @@ function drawChat() {
   site.chat.forEach((m, i) => {
     if (m.role === "me") rows.push(h("div", { class: "me" }, m.text));
     else rows.push(h("div", { class: "said" }, m.text, i === last && !busy && h("div", { class: "row" },
-      m.ask && h("button", { class: "solid", onclick: approve }, Site.parse(site.plan).pages.length === 1 ? "Yes, finish it" : "Yes, build all pages"), m.ask && h("button", { class: "line", onclick: () => create("", true) }, "Try another idea"),
-      m.built && h("button", { class: "solid", onclick: openLink }, "Get link"), m.built && h("button", { class: "line", onclick: download }, "Download"), m.retry && h("button", { class: "solid", onclick: () => create("", true) }, "Try again"))));
+      (m.ask || m.more) && h("button", { class: "solid", onclick: () => approve() }, m.more ? "Carry on" : site.code ? "Yes, write the other pages" : "Yes, build all pages"), m.ask && h("button", { class: "line", onclick: () => create("", true) }, "Try another idea"),
+      m.built && h("button", { class: "solid", onclick: openLink }, site.code ? "Put online" : "Get link"), m.built && h("button", { class: "line", onclick: download }, "Download"), m.rewrite && h("button", { class: "solid", onclick: () => create(site.brief) }, "Write it in code"), m.retry && h("button", { class: "solid", onclick: () => create("", true) }, "Try again"))));
     if (i === 0) { const card = understood(); if (card) rows.push(card); }
   });
-  if (busy && !(busy.talking && site.chat.at(-1).role === "infi")) rows.push(h("div", { class: "wait", role: "status" }, h("span", { class: "pulse" }), busy.talking ? "Thinking…" : site.plan ? "Changing it…" : site.growing ? "Designing the homepage…" : "Reading your brief…"));
+  if (busy && !(busy.talking && site.chat.at(-1).role === "infi")) rows.push(h("div", { class: "wait", role: "status" }, h("span", { class: "pulse" }), busy.talking ? "Thinking…" : live ? h("span", { id: "doing" }, doing()) : site.plan ? "Changing it…" : site.growing ? "Designing the homepage…" : "Reading your brief…"));
   const atEnd = talk.scrollHeight - talk.scrollTop - talk.clientHeight < 120; put(talk, ...rows); if (atEnd || busy) talk.scrollTop = talk.scrollHeight;
 }
 function drawSite() {
   const page = $("page"); page.className = "make" + (wantsChat ? "" : " looking");
-  if (!$("stage") || page.dataset.site !== String(site.id)) {
+  if (!$("stage") || page.dataset.site !== String(site.id) || page.dataset.kind !== String(isCode())) {
     page.dataset.site = site.id; ready = false; parts = { parts: [], part: 0 };
-    let words = ""; const sendIt = () => { if (busy) return; const t = words.trim(); if (!t || !site.plan) return; words = box.value = ""; grow(box); tell(t); };
+    let words = ""; const sendIt = () => { if (busy) return; const t = words.trim(); if (!t || !site.plan && !site.code) return; words = box.value = ""; grow(box); tell(t); };
     const box = field({ rows: 1, maxlength: 500, id: "change", "aria-label": "Ask for a change, or a question", placeholder: "Ask for a change" }, "", (v) => words = v, sendIt);
-    frame = h("iframe", { src: "/stage.html", title: "Website preview", id: "frame" });
+    page.dataset.kind = String(isCode());
+    frame = h("iframe", { src: isCode() ? "/draft.html" : "/stage.html", sandbox: isCode() ? "allow-scripts" : null, title: "Website preview", id: "frame" });
     put(page, h("section", { id: "left" }, h("div", { id: "talk" }), h("div", { class: "box" }, box, h("div", { class: "tools" }, h("button", { class: "icon", id: "undo", "aria-label": "Undo the last change", title: "Undo the last change", onclick: undo }, icon("undo")), h("span", { class: "gap" }), micFor(box), h("button", { id: "send", onclick: () => busy ? busy.abort() : sendIt() })))),
-      h("section", { id: "stage" }, h("div", { id: "bar" }), h("div", { id: "view" }, frame), h("div", { id: "code", hidden: true }), h("div", { id: "strip" })));
+      h("section", { id: "stage" }, h("div", { id: "bar" }), h("div", { id: "both" }, h("div", { id: "pen", hidden: true }, h("div", { id: "livename" }), h("pre", { tabindex: 0, "aria-label": "The code Infi is writing" })), h("div", { id: "view" }, frame)), h("div", { id: "code", hidden: true }), h("div", { id: "strip" })));
   }
   $("send").replaceChildren(icon(busy ? "stop" : "up")); $("send").setAttribute("aria-label", busy ? "Stop" : "Send"); $("undo").disabled = !site.past?.length || !!busy;
-  drawChat(); drawBar(); drawStrip();
+  drawChat(); drawBar(); drawStrip(); drawLive();
+}
+/** What Infi is writing at this moment, in plain words. */
+function doing() {
+  const t = live.text, name = live.file === "index.html" ? "homepage" : `${Written.titles(site.code || "")[live.file] || "next"} page`;
+  if (live.change) return t ? "Changing the code…" : "Reading the code…";
+  if (!t) return live.file === "index.html" ? "Reading your brief…" : `Getting ready to write the ${name}…`;
+  if (!t.includes("</style>")) return `Writing the ${name}: colours, letters and layout…`;
+  if (t.includes("<footer>")) return `Finishing the ${name}…`;
+  const n = t.split("<section").length - 1; return `Writing the ${name}: ${n > 1 ? `part ${n}` : "the opening"}…`;
+}
+/** The code beside the preview, a line at a time as it is written. */
+function drawLive() {
+  const box = $("pen"); if (!box) return;
+  const on = !!live && live.site === site; box.hidden = !on; $("both").classList.toggle("writing", on); if (!on) return;
+  $("both").classList.toggle("only", live.file === "index.html" && !live.change && !Written.soFar(live.text));  // nothing to look at yet
+  const pre = box.lastChild, lines = live.text.split("\n"), half = pre.lastChild;
+  if (pre.live !== live) { pre.live = live; pre.replaceChildren(); }
+  else if (half) half.remove();
+  const atEnd = pre.scrollHeight - pre.scrollTop - pre.clientHeight < 160;
+  for (let i = pre.children.length; i < lines.length; i++) pre.append(Written.line(lines[i]));
+  pre.lastChild.classList.add("now"); pre.querySelectorAll(".now").forEach((x) => x !== pre.lastChild && x.classList.remove("now"));
+  $("livename").textContent = live.change ? "Changes" : live.file; if (atEnd) pre.scrollTop = pre.scrollHeight;
+  const say = doing(); if ($("doing") && $("doing").textContent !== say) $("doing").textContent = say;
 }
 function drawBar() {
   const bar = $("bar"); if (!bar) return;
-  const built = site.stage === "built", pages = site.plan ? Site.build(site.plan, options()).pages : [], tabs = [["preview", "Preview"], ["code", "Code"]];
-  put(bar, built ? h("div", { class: "seg", role: "group", "aria-label": "Show" }, tabs.map(([t, l]) => h("button", { class: "chip", "aria-pressed": String(tab === t), onclick: () => { tab = t; drawSite(); paint(); } }, l))) : h("span", { class: "soft stagename" }, site.stage === "design" ? "Design, not built yet" : busy ? "Drawing as Infi writes" : ""),
+  const written = site.code && !live, names = site.code ? Written.titles(site.code) : {};
+  const built = site.code ? written : site.stage === "built", pages = site.code ? [{ file: "index.html", title: "Home" }, ...Object.keys(names).filter((f) => site.mains?.[f]).map((f) => ({ file: f, title: names[f] }))] : site.plan ? Site.build(site.plan, options()).pages : [], tabs = [["preview", "Preview"], ["code", "Code"]];
+  put(bar, built ? h("div", { class: "seg", role: "group", "aria-label": "Show" }, tabs.map(([t, l]) => h("button", { class: "chip", "aria-pressed": String(tab === t), onclick: () => { tab = t; drawSite(); paint(); } }, l))) : h("span", { class: "soft stagename" }, live ? "Infi is writing" : site.stage === "design" ? "Design, not built yet" : ""),
     tab === "preview" && built && pages.length > 1 ? h("div", { class: "pages", role: "group", "aria-label": "Page" }, pages.map((p) => h("button", { class: "chip", "aria-pressed": String(p.file === file), onclick: () => { file = p.file; paint(); drawBar(); } }, p.title))) : h("span", { class: "gap" }),
     tab === "preview" && h("div", { class: "seg sizes", role: "group", "aria-label": "Screen" }, [["wide", false, "Computer"], ["phone", true, "Phone"]].map(([ic, v, l]) => h("button", { class: "chip", "aria-label": l, title: l, "aria-pressed": String(phoneSize === v), onclick: () => { phoneSize = v; drawBar(); } }, icon(ic)))),
-    built && h("button", { class: "solid", onclick: openLink }, "Get link"));
-  $("view").className = phoneSize ? "phone" : ""; $("view").hidden = tab !== "preview"; $("code").hidden = tab !== "code"; $("view").classList.toggle("blank", !site.plan && !site.growing);
+    built && h("button", { class: "solid", onclick: openLink }, site.code ? "Put online" : "Get link"));
+  $("view").className = phoneSize ? "phone" : ""; $("both").hidden = tab !== "preview"; $("code").hidden = tab !== "code"; $("view").classList.toggle("blank", !site.plan && !site.growing && !site.code);
   if (tab === "code") drawCode();
 }
 function drawStrip() {
@@ -332,9 +422,14 @@ function drawStrip() {
 }
 async function drawCode() {
   const files = await allFiles(), names = Object.keys(files), box = $("code"); if (!box) return; if (!files[picked]) picked = names[0];
-  put(box, h("div", { class: "files" }, names.map((n) => h("button", { "aria-pressed": String(n === picked), onclick: () => { picked = n; drawCode(); } }, n)), h("span", { class: "gap" }), h("button", { onclick: () => copy(files[picked]) }, icon("copy", 15), "Copy"), h("button", { onclick: download }, icon("save", 15), "Download all")), h("pre", { tabindex: 0 }, files[picked]));
+  put(box, h("div", { class: "files" }, names.map((n) => h("button", { "aria-pressed": String(n === picked), onclick: () => { picked = n; drawCode(); } }, n)), h("span", { class: "gap" }), h("button", { onclick: () => copy(files[picked]) }, icon("copy", 15), "Copy"), h("button", { onclick: download }, icon("save", 15), "Download all")), h("pre", { tabindex: 0 }, site.code ? files[picked].split("\n").map(Written.line) : files[picked]));
 }
 async function openLink() {
+  if (site.code) {  // its code can't be squeezed into a link, so it gets an address of its own
+    const d = h("dialog", { onclose: () => d.remove() }, h("div", { class: "ask" }, h("h3", {}, "Put your website online"), linked.vercel ? publishBox() : h("p", {}, "Connect your Vercel account to give it an address, or download the files and put them on any web host."),
+      h("div", { class: "row" }, h("button", { class: "line", onclick: () => { d.close(); download(); } }, "Download the files"), h("span", { class: "gap" }), h("button", { class: "line", onclick: () => d.close() }, "Close"))));
+    document.body.append(d); return d.showModal();
+  }
   const link = await shareLink(), box = h("input", { class: "field", value: link, readonly: true, "aria-label": "Link", onclick: (e) => e.target.select() });
   const d = h("dialog", { onclose: () => d.remove() }, h("div", { class: "ask" }, h("h3", {}, "Your website's link"), box, h("p", { class: "soft small" }, "Anyone with this link can see the site. It holds this exact version, so get a new link after you change something."),
     linked.vercel && publishBox(),
@@ -349,9 +444,9 @@ function publishBox() {
     h("button", { class: "solid", disabled: state === "busy", onclick: async () => {
       show("busy");
       try {
-        const files = Site.files(mine.plan, { motion: mine.motion, details: mine.details }, await code());
-        for (const f of Site.fontsUsed(files["style.css"])) files[`fonts/${f}.woff2`] = "";
-        const got = await (await post("/api/publish", { name: Site.parse(mine.plan).name, files, project: mine.project })).json();
+        const files = mine.code ? Written.files(mine) : Site.files(mine.plan, { motion: mine.motion, details: mine.details }, await code());
+        for (const f of mine.code ? Written.fonts(mine) : Site.fontsUsed(files["style.css"])) files[`fonts/${f}.woff2`] = "";
+        const got = await (await post("/api/publish", { name: mine.name, files, project: mine.project })).json();
         Object.assign(mine, { project: (got.value || got).project, address: (got.value || got).address }); keep(); say("Your website is live.");
       } catch (e) { say(e.message); }
       show();
@@ -392,8 +487,9 @@ function draw() {
   s ? drawSite() : view === "fix" ? drawFix() : drawNew();
 }
 small.addEventListener("change", () => { sideOpen = !small.matches; draw(); });
-for (const s of sites) if (s.stage === "planning") { s.stage = s.plan ? "design" : "failed"; delete s.growing; if (!s.plan) s.chat.push({ role: "infi", text: "This one was interrupted.", retry: true }); }
+for (const s of sites) if (s.stage === "planning") { s.stage = s.plan || s.code ? "design" : "failed"; delete s.growing; if (!s.plan && !s.code) s.chat.push({ role: "infi", text: "This one was interrupted.", retry: true }); }
 draw();
+Written.ready().then(() => { if (site?.code) paint(true); }, () => { /* plain letters until then */ });
 post("/api/accounts", {}).then((a) => a.json()).then(async (got) => {
   linked = got.value || got; if (view === "fix" && !busy) draw();
   if (linked.github) { const list = await (await post("/api/repositories", {})).json(); repos = (list.value || list).repos; if (view === "fix" && !busy) draw(); }

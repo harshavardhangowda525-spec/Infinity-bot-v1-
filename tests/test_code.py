@@ -1,0 +1,66 @@
+"""Checks the website-code lessons and what happens to the code Infi writes."""
+import random
+import re
+import unittest
+
+from data.coding import a_change, homepage, inner, lessons
+from data.trades import HELD_OUT, KINDS
+from data.websites import a_brief
+from infinity_bot.edits import apply, changed_lines, finish, finish_main, titles
+from infinity_bot.talk import Talker
+
+
+class Says(Talker):
+    def __init__(self, text):
+        self.text = text
+
+    def _pieces(self, *args, **options):
+        yield from re.findall(r".{1,9}", self.text, re.S)
+
+
+class CodeTests(unittest.TestCase):
+    def setUp(self):
+        rng = random.Random(4)
+        self.sites = [homepage(a_brief(rng, [k for k in KINDS if k not in HELD_OUT])[1], n) for n in range(60)]
+
+    def test_lessons_are_whole_pages_that_differ(self):
+        for p, code in self.sites:
+            self.assertEqual(finish(code), code)
+            for tag in ("section", "div", "main", "svg", "style"):
+                self.assertEqual(len(re.findall(rf"<{tag}[ >]", code)), code.count(f"</{tag}>"), tag)
+            self.assertEqual(list(titles(code).values()), p.pages[1:])
+            self.assertNotIn("http", code)
+        self.assertGreater(len({c.split("<main>")[1] for _, c in self.sites}), 55)
+
+    def test_changes_fit_the_code(self):
+        rng = random.Random(2)
+        for p, code in self.sites:
+            _, new = a_change(rng, p, code)
+            if new != code:
+                self.assertEqual(apply(code, changed_lines(code, new)), new)
+        self.assertIsNone(apply(code, "- not there\n+ new"))
+        self.assertIsNone(apply(code, "I can't"))
+
+    def test_cut_short_code_is_closed_or_refused(self):
+        code = self.sites[0][1]
+        self.assertTrue(finish(code[:-200]).endswith("</html>"))
+        self.assertEqual(finish(code[:300]), "")
+        self.assertEqual(finish_main("sorry"), "")
+
+    def test_writing_a_page_another_page_and_a_change(self):
+        p, code = self.sites[0]
+        self.assertEqual(list(Says(code).write("A shop"))[-1], ("code", code))
+        main = inner(p, "Contact", 1)
+        self.assertEqual(list(Says(main).write("A shop", code, page="Contact"))[-1], ("code", main))
+        line = next(x for x in code.split("\n") if x.startswith("--hot"))
+        self.assertIn("--hot:#123456;", list(Says(f"- {line}\n+ --hot:#123456;").write("A shop", code, change="blue"))[-1][1])
+        self.assertEqual(list(Says("- nothing\n+ x").write("A shop", code, change="blue"))[-1][0], "say")
+
+    def test_tested_kinds_are_not_in_the_lessons(self):
+        text = "\n".join(l["messages"][0]["content"].lower() for l in lessons(200))
+        for kind in HELD_OUT:
+            self.assertNotIn(kind, text)
+
+
+if __name__ == "__main__":
+    unittest.main()

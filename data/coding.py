@@ -1,12 +1,12 @@
 """Lessons for writing websites in code: a brief becomes a homepage, then its other pages, and requests become changed lines."""
 import colorsys
-import difflib
 import random
 import re
 
 from data.drawings import ART, MOVES
 from data.trades import COLOURS, HELD_OUT, KINDS
 from data.websites import a_brief, a_name
+from infinity_bot.edits import apply, changed_lines
 
 HUES = {"orange": (16, .95, .58), "red": (4, .8, .54), "pink": (336, .95, .68), "purple": (258, .85, .66), "blue": (221, .95, .61), "sky": (202, .88, .62), "teal": (173, .75, .38),
         "green": (146, .52, .4), "lime": (76, .88, .55), "yellow": (45, .98, .56), "gold": (40, .62, .54), "cream": (38, .6, .8), "brown": (25, .48, .42), "white": (40, .15, .92)}
@@ -350,38 +350,6 @@ def inner(p, title, seed):
 
 
 # ---- changes
-def changed_lines(old, new):
-    """The lines that go (-) and the lines that come instead (+)."""
-    out = []
-    a, b = old.split("\n"), new.split("\n")
-    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
-        if tag != "equal":
-            if i1 == i2:  # something new: say which line it follows
-                i1, j1 = i1 - 1, j1 - 1
-            out += ["- " + x for x in a[i1:i2]] + ["+ " + x for x in b[j1:j2]]
-    return "\n".join(out)
-
-
-def apply(old, change):
-    """Puts changed lines into the code. Returns None if a line to change isn't there."""
-    rows, groups, last = old.split("\n"), [], ""
-    for row in change.split("\n"):
-        if row[:2] == "- ":
-            if last != "-":
-                groups.append(([], []))
-            groups[-1][0].append(row[2:])
-            last = "-"
-        elif row[:2] == "+ " and groups:
-            groups[-1][1].append(row[2:])
-            last = "+"
-    for gone, come in groups:
-        at = next((i for i in range(len(rows)) if rows[i:i + len(gone)] == gone), None)
-        if at is None:
-            return None
-        rows[at:at + len(gone)] = come
-    return "\n".join(rows) if groups else None
-
-
 def a_change(rng, p, code):
     """(request, new code) for a homepage."""
     c = dict(re.findall(r"^--(\w+):(#\w+);$", code, re.M))
