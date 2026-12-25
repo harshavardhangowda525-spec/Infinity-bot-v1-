@@ -42,7 +42,10 @@ async function post(path, body, signal) {
   let answer;
   try { answer = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal }); }
   catch (e) { if (e.name === "AbortError") throw e; throw new Error("Can't reach Infinity. Check your internet connection."); }
-  if (!answer.ok) throw new Error((await answer.json().catch(() => ({}))).error || "Something went wrong. Please try again.");
+  if (!answer.ok) {
+    const { error } = await answer.json().catch(() => ({}));  // ours is a sentence; the web host in front of the app sends other things
+    throw new Error(typeof error === "string" ? error : answer.status === 401 || answer.status === 403 ? "This link has expired, so Infi can't be reached. Open the newest link." : "Something went wrong. Please try again.");
+  }
   return answer;
 }
 
