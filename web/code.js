@@ -326,7 +326,7 @@ function field(props, value, onText, onSend) {
 }
 function drawNew() {
   const start = () => { const text = draft.text.trim(); text ? begin(text) : box.focus(); };
-  const box = field({ rows: 3, maxlength: 1300, "aria-label": "Message Infi", placeholder: lobby.length ? "Reply to Infi" : "Ask for a website, or just talk" }, draft.text, (v) => draft.text = v, start);
+  const box = field({ rows: 3, maxlength: 8000, "aria-label": "Message Infi", placeholder: lobby.length ? "Reply to Infi" : "Ask for a website, or just talk" }, draft.text, (v) => draft.text = v, start);
   const pick = (key, value, label) => h("button", { class: "chip", "aria-pressed": String(draft[key] === value), onclick: () => { draft[key] = value; draw(); } }, label);
   $("page").className = "start";
   put($("page"), h("div", { class: "inner" + (lobby.length ? " talking" : "") }, lobby.length ? h("div", { id: "lobby", "aria-live": "polite" }) : h("h2", {}, "What should we build?"),

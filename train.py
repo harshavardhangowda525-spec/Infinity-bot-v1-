@@ -17,7 +17,7 @@ from infinity_bot.config import ADAPTER_DIR, ANSWER_STARTS, BASE_MODEL, BASE_REV
 IGNORE = -100
 FIRST_LAYER = 10  # the layers below keep what the base model knows, which also saves time
 ROOM = 3000  # tokens in one batch, so long lessons go in smaller groups
-LONGEST = 2400  # tokens in one lesson
+LONGEST = 3800  # tokens in one lesson
 CHECKPOINT = ROOT / "runs" / "checkpoint.pt"
 
 

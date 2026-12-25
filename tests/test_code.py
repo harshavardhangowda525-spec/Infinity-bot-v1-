@@ -62,5 +62,20 @@ class CodeTests(unittest.TestCase):
             self.assertNotIn(kind, text)
 
 
+class LongTests(unittest.TestCase):
+    def test_long_messages(self):
+        from data.long_briefs import lessons as long_lessons
+        some = long_lessons(40, seed=3)
+        sizes = [len(row["messages"][0]["content"].split()) for row in some]
+        self.assertGreater(min(sizes), 90)
+        self.assertGreater(max(sizes), 700)
+        for row in some:
+            brief, code = row["messages"][0]["content"], row["messages"][1]["content"]
+            self.assertLess(len(brief), 8000)
+            self.assertEqual(finish(code), code)
+            for number in re.findall(r"<p>(\+?[\d ]{10,})</p>", code):
+                self.assertIn(number, brief)
+
+
 if __name__ == "__main__":
     unittest.main()

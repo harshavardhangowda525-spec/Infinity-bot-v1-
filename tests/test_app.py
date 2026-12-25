@@ -276,7 +276,7 @@ class AppTests(unittest.TestCase):
 
     def test_bad_input_is_explained(self):
         self.assertEqual(self.talk(text="  ")[0], 400)
-        self.assertEqual(self.talk(text="x" * 5000)[0], 400)
+        self.assertEqual(self.talk(text="x" * 9000)[0], 400)
         self.assertEqual(self.do("nonsense")[0], 404)
 
 

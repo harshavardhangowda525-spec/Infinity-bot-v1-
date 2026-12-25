@@ -108,7 +108,7 @@ class Talker:
         if code:
             messages += [{"role": "assistant", "content": code}, {"role": "user", "content": f"Write the {page} page." if page else change}]
         text = ""
-        for piece in self._pieces(messages, "", sample, stop, 700 if code else 2100, True):
+        for piece in self._pieces(messages, "", sample, stop, 700 if code else 2400, True):
             text += piece
             yield "text", piece
         if not code or page:

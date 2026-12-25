@@ -24,6 +24,12 @@ const Intent = (() => {
 
   /** The first message: "site" (design it), "ask" (wants a website, but hasn't said for what), "offer" (describes a business) or "chat". */
   function first(text) {
+    if (text.split(/\s+/).length > 50) {  // a long message: go by its sentences
+      if (/^(summari[sz]e|translate|explain|rewrite|correct|proofread|read)\b/.test(bare(tidy(text)))) return "chat";
+      const all = text.split(/\n+|(?<=[.!?])\s+/).filter((s) => s.trim()).map(first);
+      if (all.includes("site") || all.includes("ask") || /(^|\n)(just |only )?(an? |the )(?:[\w-]+ ){0,3}?(?:web ?site|home ?page|landing page|site)\b[^.\n]*,/i.test(text) && TRADE.test(tidy(text))) return "site";
+      return all.includes("offer") ? "offer" : "chat";
+    }
     const t = tidy(text), b = bare(t);
     if (NO.test(t) || smallTalk(t) || sums(t)) return "chat";
     const asking = ASKING.test(b) && !/^(what about|help me (?:to )?(?:build|make|create|design))\b/.test(b);

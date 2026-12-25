@@ -21,7 +21,7 @@ for _name in ("code.js", "mic.js", "code.css", "site.js", "motion.js", "intent.j
     FILES["/" + _name] = (_name, {"js": "text/javascript", "css": "text/css", "html": "text/html"}[_name.split(".")[1]] + "; charset=utf-8")
 for _font in (WEB / "fonts").glob("*.woff2"):
     FILES["/fonts/" + _font.name] = ("fonts/" + _font.name, "font/woff2")
-MAX_TEXT = 4_000
+MAX_TEXT = 8_000  # characters: more than 1,000 words
 POLICY = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'"
 # Websites that Infi wrote run in a sealed frame: their scripts can't reach this app, its data or the internet.
 SEALED = "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data:; frame-src 'self'; frame-ancestors 'self'"
@@ -175,7 +175,7 @@ class App:
     # ---- the Code page
     def plan(self, data):
         """Plans a website, or changes the plan of one. The page keeps the plan and draws the site."""
-        brief = clean(data.get("brief"), "Your message", 1_500)
+        brief = clean(data.get("brief"), "Your message")
         current = str(data.get("plan") or "")[:6_000]
         change = clean(data.get("change"), "Your message", 600) if current else ""
         if not self.talking.acquire(timeout=self.patience):
@@ -186,7 +186,7 @@ class App:
 
     def write(self, data):
         """Writes a website in code: the homepage, then its other pages, and changes. The page keeps the code."""
-        brief = clean(data.get("brief"), "Your message", 1_500)
+        brief = clean(data.get("brief"), "Your message")
         code = str(data.get("code") or "")[:20_000]
         page = clean(data.get("page"), "The page name", 60) if code and data.get("page") else ""
         change = clean(data.get("change"), "Your message", 600) if code and not page else ""
@@ -211,7 +211,7 @@ class App:
         said = data.get("messages")
         if not isinstance(said, list) or not said or not all(isinstance(m, dict) and m.get("role") in ("user", "assistant") for m in said):
             raise Problem("There is no message to answer.")
-        messages = [{"role": m["role"], "content": clean(m.get("text"), "A message", 2_000)} for m in said[-8:]]
+        messages = [{"role": m["role"], "content": clean(m.get("text"), "A message")} for m in said[-8:]]
         while messages and messages[0]["role"] != "user":
             messages.pop(0)
         if not messages or messages[-1]["role"] != "user":

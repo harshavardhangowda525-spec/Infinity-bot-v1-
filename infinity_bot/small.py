@@ -9,9 +9,10 @@ from .talk import Talker
 
 
 class SmallBot(Talker):
-    def __init__(self, path, threads=None, context_size=3072):
+    def __init__(self, path, threads=None, context_size=5120):
         threads = threads or len(os.sched_getaffinity(0))
-        self.model = Llama(str(path), n_ctx=context_size, n_threads=threads, n_threads_batch=threads, verbose=False)
+        self.model = Llama(str(path), n_ctx=context_size, n_threads=threads, n_threads_batch=threads, verbose=False,
+                           flash_attn=True, type_k=8, type_v=8)  # what it has read, kept in half the memory
         self.ready = {}  # the instructions of each kind of work, read once and kept
         for code in (True, False):
             tokens = self.tokens([], "", code)
@@ -27,7 +28,12 @@ class SmallBot(Talker):
         while True:
             tokens = self.tokens(messages, context, code, True)
             later = next((i for i in range(1, len(messages)) if messages[i]["role"] == "user"), None)
-            if len(tokens) <= room or later is None:
+            if len(tokens) <= room:
+                break
+            if code and len(messages[0]["content"]) > 1000:  # keep the website, and shorten the message that asked for it
+                messages = [{**messages[0], "content": messages[0]["content"][:-500]}, *messages[1:]]
+                continue
+            if later is None:
                 break
             messages = messages[later:]  # too long: forget the oldest question
         tokens = tokens[-room:]
