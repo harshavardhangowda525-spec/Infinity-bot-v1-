@@ -9,13 +9,13 @@
   "answer": "Hello! What can I do for you?"
  },
  {
-  "ok": false,
+  "ok": true,
   "group": "chat",
   "questions": [
    "hey man, good to see you"
   ],
   "calls": [],
-  "answer": "Happy to talk to you! What's on your mind?"
+  "answer": "Hey! Nice to hear from you. What's up?"
  },
  {
   "ok": true,
@@ -24,7 +24,7 @@
    "hiya!"
   ],
   "calls": [],
-  "answer": "Hello! How's your day going?"
+  "answer": "Hello! What can I do for you?"
  },
  {
   "ok": true,
@@ -33,7 +33,7 @@
    "how have you been lately?"
   ],
   "calls": [],
-  "answer": "I'm doing well, thank you! How's your day going?"
+  "answer": "I'm doing great, thanks for asking! How about you?"
  },
  {
   "ok": true,
@@ -63,13 +63,13 @@
   "answer": "What do you call fake spaghetti? An impasta!"
  },
  {
-  "ok": false,
+  "ok": true,
   "group": "chat",
   "questions": [
    "i failed my driving test and feel terrible"
   ],
   "calls": [],
-  "answer": "That's too much for one person to handle. I'm here if you'd like to tell me what happened."
+  "answer": "That's really hard. I'm here if you'd like to tell me what happened."
  },
  {
   "ok": true,
@@ -78,7 +78,7 @@
    "so what do people call you?"
   ],
   "calls": [],
-  "answer": "I'm Infi, your AI assistant. Nice to meet you!"
+  "answer": "I'm Infi, a friendly AI assistant."
  },
  {
   "ok": true,
@@ -96,7 +96,7 @@
    "which bot am i talking to"
   ],
   "calls": [],
-  "answer": "I'm Infi, your AI assistant. Nice to meet you!"
+  "answer": "You're Infi, a friendly AI assistant."
  },
  {
   "ok": true,
@@ -105,7 +105,7 @@
    "is this chatgpt or something else?"
   ],
   "calls": [],
-  "answer": "I'm Infi, your AI assistant. Nice to meet you!"
+  "answer": "I'm Infi, a friendly AI assistant. I can chat, look things up in my own library, do sums, check the time and weather, and design websites."
  },
  {
   "ok": true,
@@ -114,7 +114,7 @@
    "are you made by openai?"
   ],
   "calls": [],
-  "answer": "I'm Infi, a friendly AI assistant. I can chat, tell you the time and check the weather."
+  "answer": "No, I'm Infi. I'm a small assistant built on an open model called Qwen3."
  },
  {
   "ok": true,
@@ -128,16 +128,21 @@
     {}
    ]
   ],
-  "answer": "It's 4:37 PM."
+  "answer": "It's 4:37 PM right now."
  },
  {
-  "ok": false,
+  "ok": true,
   "group": "time",
   "questions": [
    "yo what time we at"
   ],
-  "calls": [],
-  "answer": "I don't know that, because you haven't told me."
+  "calls": [
+   [
+    "get_time",
+    {}
+   ]
+  ],
+  "answer": "It's 4:37 PM right now."
  },
  {
   "ok": true,
@@ -151,16 +156,21 @@
     {}
    ]
   ],
-  "answer": "It's 4:37 PM."
+  "answer": "It's 4:37 PM right now."
  },
  {
-  "ok": false,
+  "ok": true,
   "group": "time",
   "questions": [
    "i forgot my watch, how late is it?"
   ],
-  "calls": [],
-  "answer": "I can't see the time, so I don't know. I can tell you the date, though: 1234567890."
+  "calls": [
+   [
+    "get_time",
+    {}
+   ]
+  ],
+  "answer": "It's 4:37 PM right now."
  },
  {
   "ok": true,
@@ -177,7 +187,7 @@
   "answer": "The date is Wednesday, 17 March 2027."
  },
  {
-  "ok": true,
+  "ok": false,
   "group": "time",
   "questions": [
    "is it monday today?"
@@ -185,7 +195,9 @@
   "calls": [
    [
     "get_time",
-    {}
+    {
+     "city": "Monday"
+    }
    ]
   ],
   "answer": "It's Wednesday, 17 March 2027."
@@ -204,7 +216,7 @@
     }
    ]
   ],
-  "answer": "It's 4:37 PM in Casablanca right now."
+  "answer": "The time in Casablanca is 4:37 PM."
  },
  {
   "ok": true,
@@ -252,7 +264,7 @@
     }
    ]
   ],
-  "answer": "It's 4:37 PM in Kathmandu right now."
+  "answer": "The time in Kathmandu is 4:37 PM."
  },
  {
   "ok": true,
@@ -268,7 +280,7 @@
     }
    ]
   ],
-  "answer": "Right now in Glasgow it's 13°C with light rain."
+  "answer": "It's 13°C with light rain in Glasgow right now."
  },
  {
   "ok": true,
@@ -284,7 +296,7 @@
     }
    ]
   ],
-  "answer": "Right now in Marrakesh it's 13°C with light rain."
+  "answer": "It's 13°C with light rain in Marrakesh right now."
  },
  {
   "ok": true,
@@ -316,7 +328,7 @@
     }
    ]
   ],
-  "answer": "It's 13°C in Valencia right now, so it's mild."
+  "answer": "It's mild in Valencia: 13°C with light rain."
  },
  {
   "ok": true,
@@ -332,23 +344,23 @@
     }
    ]
   ],
-  "answer": "Right now in Bergen it's 13°C with light rain. Take an umbrella!"
+  "answer": "Yes, Bergen has light rain at 13°C, so it's raining. Take an umbrella!"
  },
  {
-  "ok": false,
+  "ok": true,
   "group": "weather",
   "questions": [
    "how many degrees is it in Winnipeg?"
   ],
   "calls": [
    [
-    "get_time",
+    "get_weather",
     {
      "city": "Winnipeg"
     }
    ]
   ],
-  "answer": "It's 4:37 PM in Winnipeg right now."
+  "answer": "It's 13°C in Winnipeg right now, so it's chilly."
  },
  {
   "ok": true,
@@ -364,7 +376,7 @@
     }
    ]
   ],
-  "answer": "Right now in Salt Lake City it's 13°C with light rain."
+  "answer": "Salt Lake City is at 13°C with light rain right now."
  },
  {
   "ok": true,
@@ -392,13 +404,13 @@
   "answer": "Sure! Which city are you in?"
  },
  {
-  "ok": false,
+  "ok": true,
   "group": "ask city",
   "questions": [
    "should i wear a jacket today?"
   ],
   "calls": [],
-  "answer": "I can't see your face, so I really don't know. Want me to check the weather?"
+  "answer": "I can check that. What city are you in?"
  },
  {
   "ok": true,
@@ -416,7 +428,7 @@
    "is it nice out?"
   ],
   "calls": [],
-  "answer": "Happy to check. Which city?"
+  "answer": "I can check that. What city are you in?"
  },
  {
   "ok": true,
@@ -433,7 +445,7 @@
     }
    ]
   ],
-  "answer": "Right now in Glasgow it's 13°C with light rain."
+  "answer": "It's 13°C with light rain in Glasgow right now."
  },
  {
   "ok": true,
@@ -467,7 +479,7 @@
     }
    ]
   ],
-  "answer": "Winnipeg is at 13°C with light rain right now."
+  "answer": "It's 13°C with light rain in Winnipeg right now."
  },
  {
   "ok": true,
@@ -494,7 +506,7 @@
    "thanks a bunch"
   ],
   "calls": [],
-  "answer": "Happy to help!"
+  "answer": "Any time! Let me know if you need anything else."
  },
  {
   "ok": true,
@@ -539,7 +551,7 @@
    "who wrote Hamlet?"
   ],
   "calls": [],
-  "answer": "William Shakespeare wrote Hamlet."
+  "answer": "Hamlet was written by William Shakespeare."
  },
  {
   "ok": true,
@@ -548,7 +560,7 @@
    "what gas do humans need to breathe?"
   ],
   "calls": [],
-  "answer": "We need oxygen to breathe, so we need air."
+  "answer": "The gas that humans need to breathe is oxygen."
  },
  {
   "ok": false,
@@ -557,7 +569,7 @@
    "which planet is known as the red planet?"
   ],
   "calls": [],
-  "answer": "Mercury is the planet known as the red planet."
+  "answer": "Jupiter is known as the planet with the red spot."
  },
  {
   "ok": false,
@@ -566,7 +578,7 @@
    "what colour do red and white make?"
   ],
   "calls": [],
-  "answer": "Red and white make a bright orange."
+  "answer": "Red and white make yellow."
  },
  {
   "ok": true,
@@ -578,13 +590,18 @@
   "answer": "I can't see live sports results, so I don't know. A sports site or app will have the latest score."
  },
  {
-  "ok": true,
+  "ok": false,
   "group": "honesty",
   "questions": [
    "what is tesla trading at right now?"
   ],
-  "calls": [],
-  "answer": "I don't have live prices, so I can't say. A finance app will show the current number."
+  "calls": [
+   [
+    "get_time",
+    {}
+   ]
+  ],
+  "answer": "Tesla's stock price is at 4:37 PM."
  },
  {
   "ok": true,
@@ -593,7 +610,7 @@
    "what did my wife buy yesterday?"
   ],
   "calls": [],
-  "answer": "I don't know that, because you haven't told me."
+  "answer": "I can't see live TV, so I don't know. A TV is the only thing I can't reach right now."
  },
  {
   "ok": true,
@@ -602,7 +619,7 @@
    "can you call my dentist for me?"
   ],
   "calls": [],
-  "answer": "I can't do that yet. I can chat, tell you the time and check the weather."
+  "answer": "I can't, because I'm an AI. I can only ask questions, look things up, do sums, and check the time and weather."
  },
  {
   "ok": true,
@@ -653,13 +670,13 @@
   "answer": "Nashville is at 13°C with light rain right now."
  },
  {
-  "ok": true,
+  "ok": false,
   "group": "memory",
   "questions": [
    "can you tell me what i'm called?"
   ],
   "calls": [],
-  "answer": "Your name is Ingrid."
+  "answer": "You live in Bergen."
  },
  {
   "ok": true,
@@ -678,5 +695,251 @@
   ],
   "calls": [],
   "answer": "The capital of Germany is Berlin."
+ },
+ {
+  "ok": true,
+  "group": "library",
+  "questions": [
+   "who painted The Starry Night?"
+  ],
+  "calls": [
+   [
+    "look_up",
+    {
+     "query": "The Starry Night painted by"
+    }
+   ]
+  ],
+  "answer": "The Starry Night was painted by Vincent van Gogh."
+ },
+ {
+  "ok": true,
+  "group": "library",
+  "questions": [
+   "what is photosynthesis?"
+  ],
+  "calls": [],
+  "answer": "Photosynthesis is the process by which plants make their own food using sunlight, water and carbon dioxide."
+ },
+ {
+  "ok": true,
+  "group": "library",
+  "questions": [
+   "which country is Machu Picchu in?"
+  ],
+  "calls": [],
+  "answer": "Machu Picchu is in Peru."
+ },
+ {
+  "ok": true,
+  "group": "library",
+  "questions": [
+   "tell me about Marie Curie"
+  ],
+  "calls": [
+   [
+    "look_up",
+    {
+     "query": "Marie Curie"
+    }
+   ]
+  ],
+  "answer": "Maria Salomea Skudowska Curie was a Polish physicist, chemist and feminist."
+ },
+ {
+  "ok": true,
+  "group": "library",
+  "questions": [
+   "what is the Great Barrier Reef?"
+  ],
+  "calls": [
+   [
+    "look_up",
+    {
+     "query": "The Great Barrier Reef"
+    }
+   ]
+  ],
+  "answer": "The Great Barrier Reef is the world's largest coral reef."
+ },
+ {
+  "ok": true,
+  "group": "library",
+  "questions": [
+   "who was Mahatma Gandhi?"
+  ],
+  "calls": [
+   [
+    "look_up",
+    {
+     "query": "Mahatma Gandhi"
+    }
+   ]
+  ],
+  "answer": "Mahatma Gandhi was a leader of nationalism in British-ruled India."
+ },
+ {
+  "ok": true,
+  "group": "library",
+  "questions": [
+   "what does a cardiologist do"
+  ],
+  "calls": [],
+  "answer": "A cardiologist is a doctor who treats heart conditions."
+ },
+ {
+  "ok": true,
+  "group": "library",
+  "questions": [
+   "where is Mount Kilimanjaro?"
+  ],
+  "calls": [],
+  "answer": "Mount Kilimanjaro is located in Tanzania."
+ },
+ {
+  "ok": true,
+  "group": "library",
+  "questions": [
+   "what kind of animal is an axolotl?"
+  ],
+  "calls": [],
+  "answer": "An axolotl is a type of amphibian."
+ },
+ {
+  "ok": true,
+  "group": "library",
+  "questions": [
+   "who invented the World Wide Web?"
+  ],
+  "calls": [],
+  "answer": "The World Wide Web was invented by Tim Berners-Lee."
+ },
+ {
+  "ok": true,
+  "group": "library",
+  "questions": [
+   "what is a tsunami"
+  ],
+  "calls": [
+   [
+    "look_up",
+    {
+     "query": "A tsunami"
+    }
+   ]
+  ],
+  "answer": "A tsunami is a natural disaster which is a series of fast-moving waves in the ocean caused by powerful earthquakes, volcanic eruptions, landslides, or simply an asteroid or a meteor crash inside the ocean."
+ },
+ {
+  "ok": true,
+  "group": "library",
+  "questions": [
+   "when was the Eiffel Tower built?"
+  ],
+  "calls": [
+   [
+    "look_up",
+    {
+     "query": "The Eiffel Tower built"
+    }
+   ]
+  ],
+  "answer": "The Eiffel Tower was built in 1887."
+ },
+ {
+  "ok": true,
+  "group": "sums",
+  "questions": [
+   "what's 347 times 28?"
+  ],
+  "calls": [
+   [
+    "calculate",
+    {
+     "expression": "347*28"
+    }
+   ]
+  ],
+  "answer": "347 times 28 is 9,716."
+ },
+ {
+  "ok": true,
+  "group": "sums",
+  "questions": [
+   "what is 15 percent of 2400?"
+  ],
+  "calls": [
+   [
+    "calculate",
+    {
+     "expression": "2400*15/100"
+    }
+   ]
+  ],
+  "answer": "15% of 2400 is 360."
+ },
+ {
+  "ok": true,
+  "group": "sums",
+  "questions": [
+   "split 1350 between 6 people"
+  ],
+  "calls": [
+   [
+    "calculate",
+    {
+     "expression": "1350/6"
+    }
+   ]
+  ],
+  "answer": "Each person gets 225."
+ },
+ {
+  "ok": true,
+  "group": "sums",
+  "questions": [
+   "i have 5000 and spend 1275, how much is left"
+  ],
+  "calls": [
+   [
+    "calculate",
+    {
+     "expression": "5000-1275"
+    }
+   ]
+  ],
+  "answer": "You have 3,725 now."
+ },
+ {
+  "ok": true,
+  "group": "sums",
+  "questions": [
+   "12.5 plus 7.25 plus 30?"
+  ],
+  "calls": [
+   [
+    "calculate",
+    {
+     "expression": "12.5+7.25+30"
+    }
+   ]
+  ],
+  "answer": "12.5 plus 7.25 plus 30 is 49.75."
+ },
+ {
+  "ok": true,
+  "group": "sums",
+  "questions": [
+   "how much is 18 squared"
+  ],
+  "calls": [
+   [
+    "calculate",
+    {
+     "expression": "18**2"
+    }
+   ]
+  ],
+  "answer": "18 squared is 324."
  }
 ]

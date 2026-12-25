@@ -72,23 +72,29 @@ python train.py --lessons infi-corrections.json --out runs/next
 
 ## Results
 
-Score on 58 test questions that are not in the training data (`python evaluate.py`):
+Score on 76 test questions that are not in the training data, using the shrunken online copy
+(`python evaluate.py --small infi.gguf --sites`):
 
-| Skill | Before training | Infi 1.2 |
-|---|---|---|
-| Small talk | 6/8 | 6/8 |
-| Knows who it is | 2/5 | 5/5 |
-| Time and date | 4/10 | 8/10 |
-| Weather in a city | 7/8 | 7/8 |
-| Asks for a missing city | 0/4 | 3/4 |
-| Follow-up messages | 5/5 | 5/5 |
-| Basic facts | 0/8 | 6/8 |
-| Admits what it can't know | 3/4 | 4/4 |
-| Uses its memory | 4/6 | 6/6 |
-| **Total** | **31/58** | **50/58** |
+| Skill | Before training | Infi 1.2 | Infi 2 |
+|---|---|---|---|
+| Small talk | 5/8 | 6/8 | 8/8 |
+| Knows who it is | 4/5 | 5/5 | 5/5 |
+| Time and date | 3/10 | 8/10 | 9/10 |
+| Weather in a city | 5/8 | 7/8 | 8/8 |
+| Asks for a missing city | 4/4 | 3/4 | 4/4 |
+| Follow-up messages | 2/5 | 5/5 | 5/5 |
+| Basic facts | 7/8 | 6/8 | 6/8 |
+| Admits what it can't know | 4/4 | 4/4 | 3/4 |
+| Uses its memory | 2/6 | 6/6 | 5/6 |
+| Looks things up | 7/12 | 12/12 | 12/12 |
+| Sums | 6/6 | 4/6 | 6/6 |
+| **Total** | **49/76** | **66/76** | **71/76** |
 
-Before training, the model often looked up the weather for no reason, which counts as wrong even when the answer is right.
-The shrunken online copy also gets 50/58. This is a small test that looks for key words, so treat it as a rough guide.
+On 24 made-up website requests, all 24 plans were complete with the right name, place and size, and 23 had the right feeling.
+All 21 changes it was asked for changed the right part. This doesn't measure how good the words are: some lines read oddly, so check
+them before you publish.
+
+These are small tests that look for key words, so treat them as a rough guide.
 
 ## How it works
 
