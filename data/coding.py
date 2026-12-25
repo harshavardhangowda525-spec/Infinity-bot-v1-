@@ -276,7 +276,8 @@ def homepage(plan, seed, colour=None):
     family, weight, leading, tight, caps = p.face
     c = colours(p.colour, p.mode == "dark", p.rng.random())
     size = p.pick("52px,10vw,150px", "50px,9vw,132px", "56px,11vw,170px") if family == "Shoulders" else p.pick("44px,7vw,104px", "42px,6.4vw,96px", "46px,8vw,120px")
-    p.css += ["*{margin:0;padding:0;box-sizing:border-box}", ":root{", *(f"--{k}:{v};" for k, v in c.items()), "}", "body{background:var(--bg);color:var(--ink);font:18px/1.6 Figtree,sans-serif;overflow-x:hidden}", "a{color:inherit}",
+    look = f"/* {p.colour}, {p.mode}, {p.feeling} */"  # said first, so that the colours below follow from it
+    p.css += [look, "*{margin:0;padding:0;box-sizing:border-box}", ":root{", *(f"--{k}:{v};" for k, v in c.items()), "}", "body{background:var(--bg);color:var(--ink);font:18px/1.6 Figtree,sans-serif;overflow-x:hidden}", "a{color:inherit}",
               f"h1,h2,h3{{font-family:{family};font-weight:{weight};line-height:{leading};letter-spacing:{tight}{';text-transform:uppercase' if caps else ''}}}", f"h1{{font-size:clamp({size})}}", "h2{font-size:clamp(34px,5vw,72px)}", f"section{{padding:{p.pick(12, 14, 16)}vh 5vw}}",
               f".btn{{display:inline-block;padding:{p.pick('16px 30px', '18px 34px', '20px 38px')};background:var(--hot);color:var(--on);border-radius:{99 if p.round > 8 else p.round}px;text-decoration:none;transition:transform .3s}}", f".btn:hover{{transform:{p.pick('translateY(-4px)', 'scale(1.06)', 'rotate(-2deg) scale(1.05)')}}}"]
     top = nav(p)
@@ -361,7 +362,7 @@ def a_change(rng, p, code):
         out = code
         for k, v in new.items():
             out = out.replace(f"--{k}:{c[k]};", f"--{k}:{v};", 1)
-        return out
+        return out.replace(f"/* {p.colour}, {p.mode}, ", f"/* {colour}, {mode}, ", 1)
     if roll <= 2:
         new = rng.choice([x for x in COLOURS if x != p.colour])
         return rng.choice(["make it {}", "change the colour to {}", "use {} instead", "i want {}", "can it be {}?", "try {}", "{} would be better", "Make the colour {}"]).format(new), paint(new, p.mode)

@@ -63,6 +63,13 @@ class CodeTests(unittest.TestCase):
 
 
 class LongTests(unittest.TestCase):
+    def test_the_look_is_said_before_the_colours(self):
+        for row in lessons(60, seed=8):
+            talk = row["messages"]
+            said, hot = re.search(r"/\* (\w+), (\w+), \w+ \*/\n.*?\n:root\{\n--bg:(#\w+)", talk[1]["content"], re.S).group(2, 3)
+            self.assertEqual(said == "dark", int(hot[1:3], 16) < 128)
+            self.assertIn('role="img" aria-label="', talk[1]["content"])
+
     def test_carries_on_when_time_is_up(self):
         page = "<!DOCTYPE html>\n<style>\na{}\n</style>\n<body>\n<main>\n<p>Hi</p>\n</main>\n</body>\n</html>"
 
