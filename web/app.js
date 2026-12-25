@@ -3,6 +3,7 @@ const $ = (id) => document.getElementById(id);
 const ICONS = {
   add: "M9 3v12M3 9h12", find: "M8 3a5 5 0 1 0 0 10A5 5 0 0 0 8 3ZM12 12l3.5 3.5",
   folder: "M2 5a1.5 1.5 0 0 1 1.5-1.5H7l1.5 2h6A1.5 1.5 0 0 1 16 7v6a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 2 13Z",
+  code: "M6 5L2 9l4 4M12 5l4 4-4 4",
   studio: "M3 5h6M13 5h2M3 13h2M9 13h6M11 3v4M7 11v4", copy: "M6.5 6.5h8v8h-8zM11.5 6.5v-3h-8v8h3",
   retry: "M14.5 9a5.5 5.5 0 1 1-1.7-4M15 2.5v3h-3", edit: "M3 15l.8-3.2L12 3.5l2.5 2.5-8.3 8.2Z",
   panel: "M2 3.5h14v11H2zM7 3.5v11", menu: "M2 5.5h14M2 12.5h9", close: "M4.5 4.5l9 9M13.5 4.5l-9 9", up: "M9 15V3M4 8l5-5 5 5",
@@ -10,7 +11,7 @@ const ICONS = {
   globe: "M9 2a7 7 0 1 0 0 14A7 7 0 0 0 9 2ZM2 9h14M9 2c5 4.5 5 9.5 0 14M9 2C4 6.5 4 11.5 9 16",
 };
 const PAGES = { projects: "Projects", studio: "Studio", settings: "Settings" };
-const STARTERS = ["What's the weather?", "What time is it in Tokyo?", "Tell me a joke", "What can you do?"];
+const STARTERS = ["What's the weather?", "Who painted the Mona Lisa?", "What is 15% of 2400?", "Build a website"];
 const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const ONLINE = "online" in document.documentElement.dataset;
 const UNREACHABLE = ONLINE ? "Can't reach Infinity. Check your internet connection." : "Can't reach Infinity. Is it still running in the terminal?";
@@ -202,6 +203,7 @@ function answerBox(answer) {
 function draw() {
   drawSide(); drawTop(); drawPage(); drawComposer();
 }
+const openCode = () => { location.href = "/code"; };
 function drawSide() {
   $("side").hidden = !sideOpen;
   const waiting = data.lessons.filter((l) => !l.version).length;
@@ -211,6 +213,7 @@ function drawSide() {
     h("div", { class: "brand" }, logo(), h("span", {}, "Infinity"), iconButton("panel", "Hide sidebar", () => { sideOpen = false; draw(); })),
     item("New chat", "add", newChat, view === "chat" && !chat),
     item("Search", "find", search),
+    item("Code", "code", openCode),
     item("Projects", "folder", () => go("projects"), view === "projects"),
     item("Studio", "studio", () => go("studio"), view === "studio", data.job.state === "running" ? "Training" : waiting ? waiting + " new" : ""),
     h("div", { class: "label" }, data.chats.length ? "Recent" : "Your chats will appear here"),
@@ -237,7 +240,7 @@ function drawComposer() {
   $("send").setAttribute("aria-label", busy ? "Stop" : "Send");
   $("send").replaceChildren(icon(busy ? "stop" : "up"));
   $("starters").hidden = !!chat;
-  $("starters").replaceChildren(...STARTERS.map((text) => h("button", { type: "button", onclick: () => talk(text) }, text)));
+  $("starters").replaceChildren(...STARTERS.map((text) => h("button", { type: "button", onclick: () => text === STARTERS[3] ? openCode() : talk(text) }, text)));
   grow();
 }
 function drawPage() {
@@ -451,6 +454,7 @@ $("plus").addEventListener("click", () => openMenu("plus", h("div", {}, h("b", {
 $("model").addEventListener("click", modelMenu);
 $("live").addEventListener("click", () => { live = !live; save("live", live ? "on" : "off"); drawComposer(); });
 $("ask").addEventListener("input", grow);
+Mic.attach($("mic"), $("ask"), toast);
 $("ask").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!busy) talk($("ask").value); } });
 $("composer").addEventListener("submit", (e) => { e.preventDefault(); if (busy) busy.abort(); else talk($("ask").value); });
 document.addEventListener("keydown", (e) => {
