@@ -18,6 +18,7 @@ IGNORE = -100
 FIRST_LAYER = 10  # the layers below keep what the base model knows, which also saves time
 ROOM = 3000  # tokens in one batch, so long lessons go in smaller groups
 LONGEST = 3800  # tokens in one lesson
+BIG = 2200  # longer ones are worked out twice, which is slower but needs far less memory
 CHECKPOINT = ROOT / "runs" / "checkpoint.pt"
 
 
@@ -95,10 +96,15 @@ def batch_loss(model, items, prefix, pad, device, autocast):
     keep = targets != IGNORE
     core = model.get_base_model()
     with torch.autocast(device_type=device, dtype=torch.bfloat16, enabled=autocast):
-        with torch.no_grad():
-            cache = core.model(input_ids=ids[:1, :prefix], use_cache=True).past_key_values
-        cache.batch_repeat_interleave(len(items))
-        hidden = core.model(input_ids=ids[:, prefix:], attention_mask=mask, past_key_values=cache, use_cache=True)[0]
+        if width > BIG and torch.is_grad_enabled():
+            core.model.gradient_checkpointing_enable({"use_reentrant": False})
+            hidden = core.model(input_ids=ids, attention_mask=mask, use_cache=False)[0][:, prefix:]
+            core.model.gradient_checkpointing_disable()
+        else:
+            with torch.no_grad():
+                cache = core.model(input_ids=ids[:1, :prefix], use_cache=True).past_key_values
+            cache.batch_repeat_interleave(len(items))
+            hidden = core.model(input_ids=ids[:, prefix:], attention_mask=mask, past_key_values=cache, use_cache=True)[0]
         # Only score the positions that count, a few at a time: the vocabulary is large.
         def part(some, right):
             with torch.autocast(device_type=device, dtype=torch.bfloat16, enabled=autocast):
