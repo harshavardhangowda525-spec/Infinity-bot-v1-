@@ -63,13 +63,14 @@ class Page:
         return self.rng.choice(options)
 
     def art(self, more=""):
+        """The drawing. Its label comes first: naming the business helps Infi to draw the right thing."""
         lines = ART.get(self.kind) or self.rng.choice(list(ART.values()))
         text = "\n".join(lines)
         for move, (rule, frames) in MOVES.items():
             if f'class="{move}"' in text and rule not in self.css:
                 self.css.append(rule)
                 self.frames.append(frames)
-        return f'<svg{more} viewBox="0 0 200 200" stroke-linecap="round">\n{text}\n</svg>'
+        return f'<svg{more} role="img" aria-label="{self.kind}" viewBox="0 0 200 200" stroke-linecap="round">\n{text}\n</svg>'
 
     def link(self, title):
         return re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-") + ".html"

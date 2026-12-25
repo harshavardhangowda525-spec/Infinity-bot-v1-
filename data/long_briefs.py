@@ -3,6 +3,7 @@ import random
 import re
 
 from data.coding import a_change, homepage, inner
+from data.coding import lessons as short_lessons
 from data.trades import HELD_OUT, KINDS
 from data.websites import a_brief, lower
 from infinity_bot.edits import apply, changed_lines
@@ -161,8 +162,8 @@ def main():
     with open(here / "train_code.jsonl", encoding="utf-8") as f:
         rows = [json.loads(line) for line in f]
     rng = random.Random(2)
-    old = rng.sample([r for r in rows if r.get("code")], 50) + rng.sample([r for r in rows if not r.get("code")], 160)
-    new = lessons(240)
+    old = short_lessons(90, seed=77) + rng.sample([r for r in rows if not r.get("code")], 110)
+    new = lessons(170, seed=12)
     with open(here / "train_long.jsonl", "w", encoding="utf-8") as f:
         f.writelines(json.dumps(row, ensure_ascii=False) + "\n" for row in new + old)
     print(len(new), "long,", len(old), "others")
