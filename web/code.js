@@ -17,6 +17,7 @@ const SCENE_NAMES = { tunnel: "Rushing discs", ribbon: "Flowing silk", steam: "A
 function load(key, other) { try { return JSON.parse(localStorage.getItem(key)) ?? other; } catch { return other; } }
 let sites = load("infinity-sites", []);
 let site = null, view = "new", busy = null, sideOpen = !small.matches, tab = "preview", file = "index.html", frame = null, ready = false, parts = { parts: [], part: 0 };
+let lobby = [], waiting = null;  // talk before there is a website, and what Infi just asked about
 let linked = { vercel: false, github: false }, repos = null;  // whether the owner's own accounts are connected
 let draft = { text: "", feeling: "", size: "website", repo: "", problem: "" }, report = null, picked = "index.html", phoneSize = false, wantsChat = true;
 document.documentElement.dataset.theme = (() => { try { return localStorage.getItem("theme") || ""; } catch { return ""; } })() || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
@@ -57,6 +58,42 @@ const agrees = (t) => t.length < 90 && !/\b(but|except|change|make|instead|not|d
 const skipsDesign = (t) => /\b(skip|without|no need (?:of|for))\b[^.]*\bdesign\b|\bstraight ?away\b|\bjust build (?:it|the)\b/i.test(t);
 
 // ---- asking Infi
+/** Ordinary talk: answers the last message in the list, without touching any website. */
+async function answer(list, show, more = {}) {
+  const mine = busy = new AbortController(); mine.talking = true;
+  const said = list.filter((m) => m.talk && !m.failed).slice(-7).map((m) => ({ role: m.role === "me" ? "user" : "assistant", text: m.text }));
+  const out = { role: "infi", text: "", talk: true, ...more }; let docs = [];
+  try { docs = JSON.parse(localStorage.getItem("docs") || "[]").filter((d) => d.kind !== "chat"); } catch { /* nothing remembered */ }
+  draw();
+  try {
+    const reader = (await post("/api/reply", { messages: said, zone: Intl.DateTimeFormat().resolvedOptions().timeZone, docs }, mine.signal)).body.pipeThrough(new TextDecoderStream()).getReader();
+    for (let rest = ""; ;) {
+      const { done, value } = await reader.read(); if (done) break;
+      const rows = (rest + value).split("\n"); rest = rows.pop();
+      for (const row of rows.filter(Boolean)) {
+        const event = JSON.parse(row);
+        if (event.type === "error") throw new Error(event.text);
+        if (event.type === "text") { if (!out.text) list.push(out); out.text += event.text; show(); }
+      }
+    }
+    out.text = out.text.trim(); if (!out.text) throw new Error("I lost my words there. Please try again.");
+  } catch (e) {
+    if (!out.text) list.push(Object.assign(out, { text: e.name === "AbortError" ? "Stopped." : e.message, failed: true }));
+  } finally { if (busy === mine) busy = null; }
+}
+/** The first box: design only when a website is asked for. Otherwise talk. */
+async function begin(text) {
+  if (busy) return;
+  draft.text = "";
+  const me = { role: "me", text, talk: true }, reply = (words, more) => { lobby.push(me, { role: "infi", text: words, talk: true, ...more }); draw(); };
+  if (waiting && agrees(text) && !waiting.open) return create(waiting.text);
+  if (waiting?.open && Intent.first(text) !== "site" && Intent.answers(text)) return create(`${waiting.text}. ${text}`);
+  const kind = draft.feeling && Intent.first(text) === "offer" ? "site" : Intent.first(text);
+  if (kind === "site") return create(text);
+  if (kind === "ask") { waiting = { text, open: true }; return reply("Sure. What is the website for? Tell me the name, what you do or sell, and how it should feel."); }
+  if (kind === "offer") { waiting = { text }; return reply("Do you want me to design a website for this?", { offer: text }); }
+  lobby.push(me); const here = lobby; await answer(here, drawLobby); if (view === "new" && lobby === here) draw();
+}
 async function plan(body, onLine) {
   busy = new AbortController(); draw();
   let result = null;
@@ -87,7 +124,7 @@ async function create(text, again) {
     const size = /\b(just|only) (a|the|my) home ?page\b/i.test(text) ? "homepage" : draft.size;
     const extra = draft.feeling && `\nFeeling: ${draft.feeling}. Size: ${size === "website" ? "whole website" : "homepage"}.`;
     site = { id: Date.now(), brief: text + extra, size, details: detailsIn(text), stage: "planning", chat: [{ role: "me", text }], past: [], straight: skipsDesign(text) };
-    sites.unshift(site); draft.text = "";
+    sites.unshift(site); draft.text = ""; lobby = []; waiting = null;
   }
   view = "site"; tab = "preview"; file = "index.html"; wantsChat = true;
   const mine = site, before = again ? site.plan : "", lines = [];
@@ -121,6 +158,12 @@ function approve() {
 }
 async function tell(text) {
   if (busy || !site) return;
+  if (/\b(new|another|different|second) (?:web ?)?site\b/i.test(text) && Intent.first(text) === "site") return create(text);
+  if (!agrees(text) && !Object.keys(detailsIn(text)).length && !Intent.change(text)) {
+    const mine = site; mine.chat.push({ role: "me", text, talk: true });
+    await answer(mine.chat, () => { if (site === mine) drawChat(); }, { ask: mine.stage === "design" });
+    keep(); return draw();
+  }
   site.chat.push({ role: "me", text });
   if (site.stage === "design" && agrees(text)) return approve();
   const found = detailsIn(text);
@@ -204,7 +247,7 @@ function drawSide() {
   const item = (label, ic, on, now) => h("button", { class: "item", onclick: on, "aria-current": now ? "page" : null }, icon(ic), h("span", {}, label));
   $("side").hidden = !sideOpen;
   put($("side"), h("div", { class: "brand" }, h("span", {}, "Infinity Code"), small.matches && h("button", { class: "icon", "aria-label": "Close menu", onclick: () => { sideOpen = false; drawSide(); } }, icon("close"))),
-    item("New website", "add", () => go("new"), view === "new"), item("Fix a website", "fix", () => go("fix"), view === "fix"),
+    item("New website", "add", () => { if (view === "new" && busy) busy.abort(); lobby = []; waiting = null; go("new"); }, view === "new"), item("Fix a website", "fix", () => go("fix"), view === "fix"),
     h("div", { class: "label" }, "Your websites"),
     h("div", { id: "recent" }, sites.length ? sites.map((s) => h("div", { class: "recent" }, h("button", { onclick: () => go("site", s), "aria-current": s === site ? "page" : null }, title(s)),
       h("button", { class: "icon", "aria-label": `Delete ${title(s)}`, onclick: () => { if (!confirm(`Delete ${title(s)}? You can't get it back.`)) return; sites = sites.filter((x) => x !== s); keep(); s === site ? go("new") : draw(); } }, icon("close", 14)))) : h("p", { class: "soft small none" }, "The sites you make are kept in this browser.")),
@@ -217,16 +260,24 @@ function field(props, value, onText, onSend) {
   const box = h("textarea", { ...props, oninput: () => { onText(box.value); grow(box); }, onkeydown: (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); onSend(); } } }); box.value = value; return box;
 }
 function drawNew() {
-  const start = () => { const text = draft.text.trim(); text ? create(text) : box.focus(); };
-  const box = field({ rows: 3, maxlength: 1300, "aria-label": "Describe your website", placeholder: "Tell me what it's for, what you offer, and how it should feel" }, draft.text, (v) => draft.text = v, start);
+  const start = () => { const text = draft.text.trim(); text ? begin(text) : box.focus(); };
+  const box = field({ rows: 3, maxlength: 1300, "aria-label": "Message Infi", placeholder: lobby.length ? "Reply to Infi" : "Ask for a website, or just talk" }, draft.text, (v) => draft.text = v, start);
   const pick = (key, value, label) => h("button", { class: "chip", "aria-pressed": String(draft[key] === value), onclick: () => { draft[key] = value; draw(); } }, label);
   $("page").className = "start";
-  put($("page"), h("div", { class: "inner" }, h("h2", {}, "What should we build?"),
-    h("div", { class: "box" }, box, h("div", { class: "tools" }, h("div", { class: "seg", role: "group", "aria-label": "Size" }, pick("size", "website", "Whole website"), pick("size", "homepage", "Just the homepage")), h("span", { class: "gap" }), micFor(box), h("button", { id: "send", "aria-label": "Design it", onclick: start }, icon("up")))),
-    h("p", { class: "soft hint" }, "You'll see the design first. I build the rest once you like it. ", h("button", { class: "text", onclick: () => { draft.text = EXAMPLES[(EXAMPLES.indexOf(draft.text) + 1) % EXAMPLES.length]; draw(); } }, "Use an example")),
-    h("div", { class: "feels", role: "group", "aria-label": "Feeling" }, FEELINGS.map(([f, about]) => h("button", { class: `feel ${f}`, "aria-pressed": String(draft.feeling === f), onclick: () => { draft.feeling = draft.feeling === f ? "" : f; draw(); } }, h("b", {}, f[0].toUpperCase() + f.slice(1)), h("span", {}, about)))),
-    h("p", { class: "soft hint" }, draft.feeling ? "Tap it again to let Infi choose." : "Pick a feeling, or let Infi choose from your words.")));
+  put($("page"), h("div", { class: "inner" + (lobby.length ? " talking" : "") }, lobby.length ? h("div", { id: "lobby", "aria-live": "polite" }) : h("h2", {}, "What should we build?"),
+    h("div", { class: "box" }, box, h("div", { class: "tools" }, h("div", { class: "seg", role: "group", "aria-label": "Size" }, pick("size", "website", "Whole website"), pick("size", "homepage", "Just the homepage")), h("span", { class: "gap" }), micFor(box), h("button", { id: "send", "aria-label": busy ? "Stop" : "Send", onclick: () => busy ? busy.abort() : start() }, icon(busy ? "stop" : "up")))),
+    h("p", { class: "soft hint" }, "When you ask for a website, you'll see the design first. I build the rest once you like it. ", h("button", { class: "text", onclick: () => { draft.text = EXAMPLES[(EXAMPLES.indexOf(draft.text) + 1) % EXAMPLES.length]; draw(); } }, "Use an example")),
+    !lobby.length && h("div", { class: "feels", role: "group", "aria-label": "Feeling" }, FEELINGS.map(([f, about]) => h("button", { class: `feel ${f}`, "aria-pressed": String(draft.feeling === f), onclick: () => { draft.feeling = draft.feeling === f ? "" : f; draw(); } }, h("b", {}, f[0].toUpperCase() + f.slice(1)), h("span", {}, about)))),
+    !lobby.length && h("p", { class: "soft hint" }, draft.feeling ? "Tap it again to let Infi choose." : "Pick a feeling, or let Infi choose from your words.")));
+  if (lobby.length) drawLobby();
   if (draft.text) grow(box); if (!small.matches) box.focus();
+}
+function drawLobby() {
+  const box = $("lobby"); if (!box || view !== "new") return;
+  put(box, lobby.map((m, i) => m.role === "me" ? h("div", { class: "me" }, m.text) : h("div", { class: "said" }, m.text,
+    m.offer && i === lobby.length - 1 && !busy && h("div", { class: "row" }, h("button", { class: "solid", onclick: () => create(m.offer) }, "Yes, design it")))),
+    busy && lobby.at(-1).role === "me" && h("div", { class: "wait", role: "status" }, h("span", { class: "pulse" }), "Thinking…"));
+  $("page").scrollTop = $("page").scrollHeight;
 }
 function understood() {
   const text = site.plan || site.growing; if (!text) return null;
@@ -249,7 +300,7 @@ function drawChat() {
       m.built && h("button", { class: "solid", onclick: openLink }, "Get link"), m.built && h("button", { class: "line", onclick: download }, "Download"), m.retry && h("button", { class: "solid", onclick: () => create("", true) }, "Try again"))));
     if (i === 0) { const card = understood(); if (card) rows.push(card); }
   });
-  if (busy) rows.push(h("div", { class: "wait", role: "status" }, h("span", { class: "pulse" }), site.plan ? "Changing it…" : site.growing ? "Designing the homepage…" : "Reading your brief…"));
+  if (busy && !(busy.talking && site.chat.at(-1).role === "infi")) rows.push(h("div", { class: "wait", role: "status" }, h("span", { class: "pulse" }), busy.talking ? "Thinking…" : site.plan ? "Changing it…" : site.growing ? "Designing the homepage…" : "Reading your brief…"));
   const atEnd = talk.scrollHeight - talk.scrollTop - talk.clientHeight < 120; put(talk, ...rows); if (atEnd || busy) talk.scrollTop = talk.scrollHeight;
 }
 function drawSite() {
@@ -257,7 +308,7 @@ function drawSite() {
   if (!$("stage") || page.dataset.site !== String(site.id)) {
     page.dataset.site = site.id; ready = false; parts = { parts: [], part: 0 };
     let words = ""; const sendIt = () => { if (busy) return; const t = words.trim(); if (!t || !site.plan) return; words = box.value = ""; grow(box); tell(t); };
-    const box = field({ rows: 1, maxlength: 500, id: "change", "aria-label": "Ask for a change", placeholder: "Ask for a change" }, "", (v) => words = v, sendIt);
+    const box = field({ rows: 1, maxlength: 500, id: "change", "aria-label": "Ask for a change, or a question", placeholder: "Ask for a change" }, "", (v) => words = v, sendIt);
     frame = h("iframe", { src: "/stage.html", title: "Website preview", id: "frame" });
     put(page, h("section", { id: "left" }, h("div", { id: "talk" }), h("div", { class: "box" }, box, h("div", { class: "tools" }, h("button", { class: "icon", id: "undo", "aria-label": "Undo the last change", title: "Undo the last change", onclick: undo }, icon("undo")), h("span", { class: "gap" }), micFor(box), h("button", { id: "send", onclick: () => busy ? busy.abort() : sendIt() })))),
       h("section", { id: "stage" }, h("div", { id: "bar" }), h("div", { id: "view" }, frame), h("div", { id: "code", hidden: true }), h("div", { id: "strip" })));

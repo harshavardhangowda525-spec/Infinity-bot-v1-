@@ -33,7 +33,10 @@ For a plain chat in the terminal, run `python chat.py`.
 
 ## The Code page
 
-1. Describe the website, or say it with the microphone. Pick a feeling, or let Infi choose.
+Infi only designs when you ask for a website. Anything else, such as "hello" or a question, gets a normal answer
+(the rules are in `web/intent.js`).
+
+1. Ask for a website and describe it, or say it with the microphone. Pick a feeling, or let Infi choose.
 2. Infi shows the **design** first. Ask for changes in words, or change colours, feeling, scene and motion by hand.
 3. Say you like it and all the pages are built. If you write "skip the design", they are built straight away.
 4. See the code, download the files, or get a link to show someone.

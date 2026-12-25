@@ -1,6 +1,8 @@
 """Checks the app with a pretend model, so they run in seconds."""
 import json
 import os
+import shutil
+import subprocess
 import sys
 import tempfile
 import threading
@@ -195,8 +197,24 @@ class AppTests(unittest.TestCase):
             server.server_close()
 
     def test_code_page_and_its_files_are_served(self):
-        for path in ("/code", "/code.js", "/site.js", "/motion.js", "/stage.html", "/mic.js", "/fonts/figtree.woff2"):
+        for path in ("/code", "/code.js", "/site.js", "/intent.js", "/motion.js", "/stage.html", "/mic.js", "/fonts/figtree.woff2"):
             self.assertEqual(urllib.request.urlopen(f"http://127.0.0.1:{self.port}{path}").status, 200)
+
+    @unittest.skipUnless(shutil.which("node"), "needs Node.js")
+    def test_only_a_request_for_a_website_starts_a_design(self):
+        done = subprocess.run(["node", str(Path(__file__).with_name("intent.js"))], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+    def test_talk_on_the_code_page_is_answered_but_not_saved(self):
+        def ask(messages):
+            request = urllib.request.Request(f"http://127.0.0.1:{self.port}/api/reply", json.dumps({"messages": messages}).encode(), {"Content-Type": "application/json"})
+            return [json.loads(line) for line in urllib.request.urlopen(request)]
+
+        events = ask([{"role": "assistant", "text": "x"}, {"role": "user", "text": "hello"}])
+        self.assertEqual("".join(e.get("text", "") for e in events), "Hello there")
+        self.assertEqual(self.app.bot.seen[-1][0], [{"role": "user", "content": "hello"}])
+        self.assertEqual((self.app.store.all("chat"), self.app.talking.locked()), ([], False))
+        self.assertEqual(self.call("/api/reply", {"messages": []})[0], 400)
 
     def test_plans_are_streamed_and_free_the_lock(self):
         self.app.bot.plan = lambda *args, **options: (x for x in [("line", ("name", "Loha")), ("plan", "name: Loha")])

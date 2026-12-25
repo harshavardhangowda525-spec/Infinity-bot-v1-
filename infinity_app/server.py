@@ -17,7 +17,7 @@ from .studio import Studio
 WEB = ROOT / "web"
 FILES = {"/": ("index.html", "text/html; charset=utf-8"), "/code": ("code.html", "text/html; charset=utf-8"), "/app.js": ("app.js", "text/javascript; charset=utf-8"),
          "/style.css": ("style.css", "text/css; charset=utf-8"), "/geist.woff2": ("geist.woff2", "font/woff2")}
-for _name in ("code.js", "mic.js", "code.css", "site.js", "motion.js", "stage.js", "stage.html"):
+for _name in ("code.js", "mic.js", "code.css", "site.js", "motion.js", "intent.js", "stage.js", "stage.html"):
     FILES["/" + _name] = (_name, {"js": "text/javascript", "css": "text/css", "html": "text/html"}[_name.split(".")[1]] + "; charset=utf-8")
 for _font in (WEB / "fonts").glob("*.woff2"):
     FILES["/fonts/" + _font.name] = ("fonts/" + _font.name, "font/woff2")
@@ -191,6 +191,33 @@ class App:
             stream.close()
             self.talking.release()
 
+    def reply(self, data):
+        """Ordinary talk on the Code page. Nothing is saved here: the page keeps it."""
+        said = data.get("messages")
+        if not isinstance(said, list) or not said or not all(isinstance(m, dict) and m.get("role") in ("user", "assistant") for m in said):
+            raise Problem("There is no message to answer.")
+        messages = [{"role": m["role"], "content": clean(m.get("text"), "A message", 2_000)} for m in said[-8:]]
+        while messages and messages[0]["role"] != "user":
+            messages.pop(0)
+        if not messages or messages[-1]["role"] != "user":
+            raise Problem("There is no message to answer.")
+        context = build_context([m["text"] for m in self.store.all("memory")], self.store.settings().get("manner", ""))
+        if not self.talking.acquire(timeout=self.patience):
+            raise Problem("Infi is still busy. Wait for it to finish.", 409)
+        events = self._replying(self.bot.stream(messages, context, zone=data.get("zone")))
+        next(events)  # step inside, so that closing it always frees the lock
+        return events
+
+    def _replying(self, stream):
+        try:
+            yield None
+            for kind, value in stream:
+                yield {"type": "step", "label": step_label(value)} if kind == "step" else {"type": "text", "text": value}
+            yield {"type": "done"}
+        finally:
+            stream.close()
+            self.talking.release()
+
     def hear(self, data):
         with self.talking:
             return {"text": listen.write_down(data.get("sound"))}
@@ -352,6 +379,8 @@ class Handler(BaseHTTPRequestHandler):
             self.stream(app.talk(data, again=path == "/api/again"))
         elif path == "/api/plan":
             self.stream(app.plan(data))
+        elif path == "/api/reply":
+            self.stream(app.reply(data))
         elif path == "/api/hear":
             self.send(app.hear(data))
         elif path == "/api/accounts":
