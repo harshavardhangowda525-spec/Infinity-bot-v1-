@@ -123,6 +123,7 @@ async function openChat(id) {
 // ---------------------------------------------------------------- talking
 async function talk(text) {
   if (busy) return;
+  if (!data) { await starting; if (!data || busy) return; }  // sent before the page had loaded
   const again = text === undefined;
   if (!again && !text.trim()) return;
   const mine = busy = new AbortController();
@@ -464,7 +465,7 @@ document.addEventListener("keydown", (e) => {
 document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#menu, #plus, #model")) closeMenu(); });
 small.addEventListener("change", () => { sideOpen = !small.matches; if (data) draw(); });
 document.documentElement.dataset.theme = load("theme") || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
-refresh().then(() => {
+const starting = refresh().then(() => {
   const saved = Number(load("project"));
   project = (data.projects.find((p) => p.id === saved) || data.projects[0]).id;
   draw(); $("ask").focus();
