@@ -88,7 +88,7 @@ def bare(page):
 # ---- Wikipedia
 def _asked(query):
     """Words that can name an article themselves. Wikipedia sends short names on, so "2026 IPL" works."""
-    exact = re.sub(r"^(?:(?:who|what|whats|whos|is|are|was|were|s|the|a|an|current|currently|latest|tell|me|about)\s+)+", "", plain(query))
+    exact = re.sub(r"^(?:(?:who|what|whats|whos|is|are|was|were|s|the|a|an|current|currently|latest|tell|me|about|won|win|wins)\s+)+", "", plain(query))
     thing = " ".join(w for w in exact.split() if w not in SMALL | ROLES)
     dated = re.sub(r"^(.+) (20\d\d)$", r"\2 \1", thing)  # "ipl 2026" is filed under "2026 IPL"
     # "tesla cybertruck" is filed under "Tesla Cybertruck", "quantum computing" under "Quantum computing": titles follow capitals.
@@ -180,7 +180,7 @@ def wikipedia(query):
         names = _names(query, asked)
     except (requests.RequestException, KeyError, ValueError):  # busy: try the likeliest names
         near = Library().find(query)
-        names = [(n, n) for n in asked[-1:] + asked[1:2] + ([near["title"]] if near else [])]
+        names = [(n, n) for n in asked[1:2] + asked[-1:] + ([near["title"]] if near else [])]
     names = list({title: (name, title) for name, title in sorted(names, key=fit)}.values())[::-1]  # each once, best first
     best, read, missed = None, 0, None
     for name, title in names[:3]:
@@ -189,13 +189,17 @@ def wikipedia(query):
         try:
             try:
                 title, facts, parts, url = _article(title)
-            except requests.RequestException:  # busy: once more after a moment
+            except requests.RequestException as problem:  # busy: once more after a moment
+                if getattr(problem.response, "status_code", 0) == 404:
+                    raise ValueError("no such page") from None
                 wait = max(_rest.values(), default=0) - time.time()
                 if wait > 4:  # it asked for a longer rest: respect that
                     raise
                 time.sleep(max(wait, PAUSE))
                 title, facts, parts, url = _article(title)
-        except (requests.RequestException, ValueError):
+        except ValueError:
+            continue
+        except requests.RequestException:
             missed = fit((name, title)) if missed is None else missed
             continue
         text = choose(query, title, facts, parts)
