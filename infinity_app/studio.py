@@ -16,7 +16,7 @@ BASE_SCORES = ROOT / "data" / "base_scores.json"
 GROUPS = {"chat": "Small talk", "identity": "Knows who it is", "time": "Time and date", "weather": "Weather in a city",
           "ask city": "Asks for a missing city", "follow-up": "Follow-up messages", "knowledge": "Basic facts",
           "honesty": "Admits what it can't know", "memory": "Uses its memory", "library": "Looks up facts", "sums": "Sums"}
-ABOUT = {"1.2": "The simplest. Small talk, the time and the weather", "2": "Knows more. Looks up facts and works out sums", "3": "The smartest. Searches the internet and writes websites"}
+ABOUT = {"1.2": "The simplest. Small talk, the time and the weather", "2": "Knows more. Looks up facts and works out sums", "3": "Writes websites in code from scratch. A little weaker at chat than Infi 2"}
 STEP = re.compile(r"^step (\d+)/(\d+) .* left ([\d.]+)min", re.M)
 
 

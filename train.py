@@ -200,10 +200,11 @@ def main():
                       f"left {pace * (total - step) / 60:.1f}min", flush=True)
             if step == args.max_steps:
                 return
-            if step % 50 == 0:
+            if step % 10 == 0:
                 CHECKPOINT.parent.mkdir(exist_ok=True)
                 torch.save({"step": step, "optimizer": optimizer.state_dict(), "schedule": schedule.state_dict(),
-                            "lora": {k: v for k, v in model.state_dict().items() if "lora_" in k}}, CHECKPOINT)
+                            "lora": {k: v for k, v in model.state_dict().items() if "lora_" in k}}, CHECKPOINT.with_suffix(".new"))
+                CHECKPOINT.with_suffix(".new").replace(CHECKPOINT)  # never leave half a file if the machine stops
         print(f"epoch {epoch + 1} validation loss {validate():.4f}", flush=True)
         for_saving = {k: v.half() for k, v in model.state_dict().items() if "lora_" in k}
         model.save_pretrained(args.out, state_dict=for_saving)
