@@ -35,6 +35,7 @@ ASKED = re.compile(r"\b(?:on|from|in|using|through|over) (?:the )?(?:internet|we
 NOW = re.compile(r"\b(latest|current|currently|recent|recently|nowadays|these days|as of now|right now|this year|20(?:2[3-9]|[3-9]\d))\b|"
                  r"\bwho(?: is|'s| are)\b.*\b(president|prime minister|chief minister|cm|pm|ceo|captain|governor|king|queen|chairman|minister|coach|mayor|champions?)\b|\bwho won\b", re.I)
 NOT_WEB = re.compile(r"\b(weather|temperature|time|date|day|my|your|you|me|i|we)\b", re.I)
+SAME = {"tall": "height", "high": "height", "long": "length", "big": "area", "old": "born", "won": "defeated winning awarded", "win": "defeated winning awarded", "winner": "defeated winning awarded", "cost": "price", "ceo": "ceo chief executive", "cm": "chief minister", "pm": "prime minister", "released": "release", "invented": "invention inventor invented", "people": "population", "richest": "wealthiest richest"}  # how a page says what people ask
 ROLES = set("current currently latest recent now president prime minister chief cm pm ceo captain governor king queen chairman coach mayor champion champions won win tall high old big population capital".split())
 SOUNDS = re.compile(r"\s*\((?=[^()]*(?:[ˈːəɪʊʌɑɒɔɛæŋʃʒθð]|pronunciation|[A-Z]{2,}-))[^()]*(?:\([^()]*\)[^()]*)*\)")  # how a name is said
 KEEP = 900  # characters the model gets to read
@@ -113,7 +114,7 @@ def _article(title):
     facts = []
     for name, value in re.findall(r"(?s)<tr[^>]*>\s*<th[^>]*>(.*?)</th>\s*<td[^>]*>(.*?)</td>", box[0]) if box else []:
         name, value = bare(name).strip("• "), bare(value)
-        if name and 0 < len(value) < 160:
+        if 0 < len(name) < 40 and 0 < len(value) < 160:
             facts.append(f"{name}: {value}.")
     holder = re.search(r"(?s)>\s*Incumbent(?:</?\w[^>]*>|\s|&#160;)*(.{0,900}?)(?:since|</td>)", box[0]) if box else None
     if holder and 3 < len(bare(holder[1])) < 80:
@@ -128,7 +129,7 @@ def sentences(text):
 
 def choose(query, title, facts, parts):
     """The opening sentence, then what shares most words with the question."""
-    about = {stem(w) for w in plain(query).split() if w not in SMALL} - {stem(w) for w in plain(title).split()}
+    about = {stem(w) for asked in plain(query).split() for w in [asked, *SAME.get(asked, "").split()] if w not in SMALL} - {stem(w) for w in plain(title).split()}
     parts = [SOUNDS.sub("", parts[0], count=1), *parts[1:]] if parts else []
     lines = [s for p in parts for s in sentences(p) if len(s) > 25]
     if not lines:
@@ -148,7 +149,14 @@ def choose(query, title, facts, parts):
         if len(lines[i]) < room and len(chosen) < 6:
             chosen.add(i)
             room -= len(lines[i]) + 1
-    return " ".join([lines[0], *extra, *(lines[i] for i in sorted(chosen - {0}))])[:KEEP + 300]
+    rest = sorted(chosen - {0})
+    if about:  # what answers the question goes first: a small model reads the start best
+        top = max(rest, key=lambda i: (share(lines[i]), -i), default=0)
+        if not extra and top and share(lines[top]) > share(lines[0]):
+            rest.remove(top)
+            extra = [lines[top]]
+        return " ".join([*extra, lines[0], *(lines[i] for i in rest)])[:KEEP + 300]
+    return " ".join([lines[0], *(lines[i] for i in rest)])[:KEEP + 300]
 
 
 def wikipedia(query):
@@ -173,6 +181,8 @@ def wikipedia(query):
         except (requests.RequestException, ValueError):
             continue
         text = choose(query, title, facts, parts)
+        if set(re.findall(r"\b20\d\d\b", query)) - set(re.findall(r"20\d\d", title + text)):
+            continue  # it is about another year
         value = fit((name, title)) + len(words & {stem(w) for w in plain(text).split()})
         if text and value > 0 and (best is None or value > best[0]):
             best = value, {"title": title, "text": text, "source": url}

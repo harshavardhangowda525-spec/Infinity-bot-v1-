@@ -68,7 +68,9 @@ class Talker:
                 return
             need = ("web", found["topic"]) if found["topic"] else None
         if need:
-            result = web.search(need[1]) or run_tool("look_up", {"query": need[1]})
+            result = web.search(need[1])
+            if not result:  # the library is older: fine for facts, wrong for what is new
+                result = {"error": "nothing found"} if web.NOW.search(need[1]) or web.NOW.search(messages[-1]["content"]) else run_tool("look_up", {"query": need[1]})
             yield "step", {"name": "look_up", "arguments": {"query": need[1]}, "result": result}
             if "error" in result:
                 yield "text", "I searched, but I couldn't find anything about that. Could you ask it another way?"

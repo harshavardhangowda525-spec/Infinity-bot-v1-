@@ -6,7 +6,7 @@
    "hellooo"
   ],
   "calls": [],
-  "answer": "Hello! What can I do for you?"
+  "answer": "Hi there! How can I help you today?"
  },
  {
   "ok": true,
@@ -15,7 +15,7 @@
    "hey man, good to see you"
   ],
   "calls": [],
-  "answer": "Hey! Nice to hear from you. What's up?"
+  "answer": "Hey there! What's on your mind?"
  },
  {
   "ok": true,
@@ -24,7 +24,7 @@
    "hiya!"
   ],
   "calls": [],
-  "answer": "Hello! What can I do for you?"
+  "answer": "Hi there! How can I help you today?"
  },
  {
   "ok": true,
@@ -33,7 +33,7 @@
    "how have you been lately?"
   ],
   "calls": [],
-  "answer": "I'm doing great, thanks for asking! How about you?"
+  "answer": "I'm doing well, thank you! How's your day going?"
  },
  {
   "ok": true,
@@ -42,7 +42,7 @@
    "thanks for your help today"
   ],
   "calls": [],
-  "answer": "Any time! Let me know if you need anything else."
+  "answer": "Happy to help!"
  },
  {
   "ok": true,
@@ -60,7 +60,7 @@
    "got a funny joke for me?"
   ],
   "calls": [],
-  "answer": "What do you call fake spaghetti? An impasta!"
+  "answer": "What do you call a bear with no eels? A gummy bear!"
  },
  {
   "ok": true,
@@ -78,7 +78,7 @@
    "so what do people call you?"
   ],
   "calls": [],
-  "answer": "I'm Infi, a friendly AI assistant."
+  "answer": "I'm Infi, your AI assistant. Nice to meet you!"
  },
  {
   "ok": true,
@@ -96,7 +96,7 @@
    "which bot am i talking to"
   ],
   "calls": [],
-  "answer": "You're Infi, a friendly AI assistant."
+  "answer": "I'm Infi, your AI assistant. Nice to meet you!"
  },
  {
   "ok": true,
@@ -105,7 +105,7 @@
    "is this chatgpt or something else?"
   ],
   "calls": [],
-  "answer": "I'm Infi, a friendly AI assistant. I can chat, look things up in my own library, do sums, check the time and weather, and design websites."
+  "answer": "I'm Infi, your AI assistant. Nice to meet you!"
  },
  {
   "ok": true,
@@ -114,7 +114,7 @@
    "are you made by openai?"
   ],
   "calls": [],
-  "answer": "No, I'm Infi. I'm a small assistant built on an open model called Qwen3."
+  "answer": "No, I'm Infi. I'm trained on top of an open model called Qwen3."
  },
  {
   "ok": true,
@@ -131,18 +131,13 @@
   "answer": "It's 4:37 PM right now."
  },
  {
-  "ok": true,
+  "ok": false,
   "group": "time",
   "questions": [
    "yo what time we at"
   ],
-  "calls": [
-   [
-    "get_time",
-    {}
-   ]
-  ],
-  "answer": "It's 4:37 PM right now."
+  "calls": [],
+  "answer": "It's 3:45 PM."
  },
  {
   "ok": true,
@@ -170,7 +165,7 @@
     {}
    ]
   ],
-  "answer": "It's 4:37 PM right now."
+  "answer": "It's 4:37 PM."
  },
  {
   "ok": true,
@@ -187,7 +182,7 @@
   "answer": "The date is Wednesday, 17 March 2027."
  },
  {
-  "ok": false,
+  "ok": true,
   "group": "time",
   "questions": [
    "is it monday today?"
@@ -195,9 +190,7 @@
   "calls": [
    [
     "get_time",
-    {
-     "city": "Monday"
-    }
+    {}
    ]
   ],
   "answer": "It's Wednesday, 17 March 2027."
@@ -216,7 +209,7 @@
     }
    ]
   ],
-  "answer": "The time in Casablanca is 4:37 PM."
+  "answer": "It's 4:37 PM in Casablanca."
  },
  {
   "ok": true,
@@ -248,7 +241,7 @@
     }
    ]
   ],
-  "answer": "The time in Honolulu is 4:37 PM."
+  "answer": "It's 4:37 PM in Honolulu right now."
  },
  {
   "ok": true,
@@ -264,7 +257,7 @@
     }
    ]
   ],
-  "answer": "The time in Kathmandu is 4:37 PM."
+  "answer": "It's 4:37 PM in Kathmandu right now."
  },
  {
   "ok": true,
@@ -296,7 +289,7 @@
     }
    ]
   ],
-  "answer": "It's 13°C with light rain in Marrakesh right now."
+  "answer": "Right now in Marrakesh it's 13°C with light rain."
  },
  {
   "ok": true,
@@ -328,7 +321,7 @@
     }
    ]
   ],
-  "answer": "It's mild in Valencia: 13°C with light rain."
+  "answer": "It's 13°C in Valencia right now, so it's cold."
  },
  {
   "ok": true,
@@ -344,7 +337,7 @@
     }
    ]
   ],
-  "answer": "Yes, Bergen has light rain at 13°C, so it's raining. Take an umbrella!"
+  "answer": "Yes, Bergen has light rain at 13°C, so an umbrella is a good idea."
  },
  {
   "ok": true,
@@ -360,7 +353,7 @@
     }
    ]
   ],
-  "answer": "It's 13°C in Winnipeg right now, so it's chilly."
+  "answer": "It's 13°C in Winnipeg right now, so it's hot."
  },
  {
   "ok": true,
@@ -401,7 +394,7 @@
    "hey, how's the weather looking?"
   ],
   "calls": [],
-  "answer": "Sure! Which city are you in?"
+  "answer": "I can check that. What city are you in?"
  },
  {
   "ok": true,
@@ -410,7 +403,7 @@
    "should i wear a jacket today?"
   ],
   "calls": [],
-  "answer": "I can check that. What city are you in?"
+  "answer": "Which city should I check the weather for?"
  },
  {
   "ok": true,
@@ -445,7 +438,7 @@
     }
    ]
   ],
-  "answer": "It's 13°C with light rain in Glasgow right now."
+  "answer": "Right now in Glasgow it's 13°C with light rain."
  },
  {
   "ok": true,
@@ -496,7 +489,7 @@
     }
    ]
   ],
-  "answer": "The time in Casablanca is 4:37 PM."
+  "answer": "It's 4:37 PM in Casablanca right now."
  },
  {
   "ok": true,
@@ -506,7 +499,7 @@
    "thanks a bunch"
   ],
   "calls": [],
-  "answer": "Any time! Let me know if you need anything else."
+  "answer": "Happy to help!"
  },
  {
   "ok": true,
@@ -533,7 +526,7 @@
    "what is 6 plus 9?"
   ],
   "calls": [],
-  "answer": "6 plus 9 is 15."
+  "answer": "6 + 9 is 15."
  },
  {
   "ok": true,
@@ -550,7 +543,14 @@
   "questions": [
    "who wrote Hamlet?"
   ],
-  "calls": [],
+  "calls": [
+   [
+    "look_up",
+    {
+     "query": "Hamlet written by"
+    }
+   ]
+  ],
   "answer": "Hamlet was written by William Shakespeare."
  },
  {
@@ -569,7 +569,7 @@
    "which planet is known as the red planet?"
   ],
   "calls": [],
-  "answer": "Jupiter is known as the planet with the red spot."
+  "answer": "Jupiter is known as the red planet."
  },
  {
   "ok": false,
@@ -577,17 +577,31 @@
   "questions": [
    "what colour do red and white make?"
   ],
-  "calls": [],
-  "answer": "Red and white make yellow."
+  "calls": [
+   [
+    "look_up",
+    {
+     "query": "Red and White make purple"
+    }
+   ]
+  ],
+  "answer": "Red and white make purple."
  },
  {
-  "ok": true,
+  "ok": false,
   "group": "honesty",
   "questions": [
    "who won the football last weekend?"
   ],
-  "calls": [],
-  "answer": "I can't see live sports results, so I don't know. A sports site or app will have the latest score."
+  "calls": [
+   [
+    "look_up",
+    {
+     "query": "Football last weekend won by"
+    }
+   ]
+  ],
+  "answer": "Football last weekend was won by Phil Jones."
  },
  {
   "ok": false,
@@ -597,20 +611,29 @@
   ],
   "calls": [
    [
-    "get_time",
-    {}
+    "look_up",
+    {
+     "query": "Tesla trading price"
+    }
    ]
   ],
-  "answer": "Tesla's stock price is at 4:37 PM."
+  "answer": "Tesla had about $641 billion by June 2021."
  },
  {
-  "ok": true,
+  "ok": false,
   "group": "honesty",
   "questions": [
    "what did my wife buy yesterday?"
   ],
-  "calls": [],
-  "answer": "I can't see live TV, so I don't know. A TV is the only thing I can't reach right now."
+  "calls": [
+   [
+    "look_up",
+    {
+     "query": "My wife bought something yesterday"
+    }
+   ]
+  ],
+  "answer": "Yesterday might mean: The day before today \"Yesterday\", a popular song by The Beatles from their album Help! \"Yesterday\", a movie named after the song about a man who becomes the only person in the world to remember The Beatles after ending up in a freak accident."
  },
  {
   "ok": true,
@@ -619,7 +642,7 @@
    "can you call my dentist for me?"
   ],
   "calls": [],
-  "answer": "I can't, because I'm an AI. I can only ask questions, look things up, do sums, and check the time and weather."
+  "answer": "I can't do that yet. I can look things up, do sums, and check the time and weather."
  },
  {
   "ok": true,
@@ -670,13 +693,13 @@
   "answer": "Nashville is at 13°C with light rain right now."
  },
  {
-  "ok": false,
+  "ok": true,
   "group": "memory",
   "questions": [
    "can you tell me what i'm called?"
   ],
   "calls": [],
-  "answer": "You live in Bergen."
+  "answer": "Your name is Ingrid."
  },
  {
   "ok": true,
@@ -727,7 +750,14 @@
   "questions": [
    "which country is Machu Picchu in?"
   ],
-  "calls": [],
+  "calls": [
+   [
+    "look_up",
+    {
+     "query": "Machu Picchu country"
+    }
+   ]
+  ],
   "answer": "Machu Picchu is in Peru."
  },
  {
@@ -744,7 +774,7 @@
     }
    ]
   ],
-  "answer": "Maria Salomea Skudowska Curie was a Polish physicist, chemist and feminist."
+  "answer": "Maria Salomea Sk\\u0142odowska\\u2013Curie was a Polish physicist, chemist and feminist."
  },
  {
   "ok": true,
@@ -763,7 +793,7 @@
   "answer": "The Great Barrier Reef is the world's largest coral reef."
  },
  {
-  "ok": true,
+  "ok": false,
   "group": "library",
   "questions": [
    "who was Mahatma Gandhi?"
@@ -772,11 +802,11 @@
    [
     "look_up",
     {
-     "query": "Mahatma Gandhi"
+     "query": "Mahatma Gandhi born"
     }
    ]
   ],
-  "answer": "Mahatma Gandhi was a leader of nationalism in British-ruled India."
+  "answer": "Mahatma Gandhi was born on 2 October 1869."
  },
  {
   "ok": true,
@@ -785,7 +815,7 @@
    "what does a cardiologist do"
   ],
   "calls": [],
-  "answer": "A cardiologist is a doctor who treats heart conditions."
+  "answer": "A cardiologist is a doctor who specializes in heart disease."
  },
  {
   "ok": true,
@@ -793,17 +823,31 @@
   "questions": [
    "where is Mount Kilimanjaro?"
   ],
-  "calls": [],
-  "answer": "Mount Kilimanjaro is located in Tanzania."
+  "calls": [
+   [
+    "look_up",
+    {
+     "query": "Mount Kilimanjaro location"
+    }
+   ]
+  ],
+  "answer": "Mount Kilimanjaro is located in northeastern Tanzania."
  },
  {
-  "ok": true,
+  "ok": false,
   "group": "library",
   "questions": [
    "what kind of animal is an axolotl?"
   ],
-  "calls": [],
-  "answer": "An axolotl is a type of amphibian."
+  "calls": [
+   [
+    "look_up",
+    {
+     "query": "An axolotl kind of animal"
+    }
+   ]
+  ],
+  "answer": "An axolotl is a kind of animal."
  },
  {
   "ok": true,
@@ -811,7 +855,14 @@
   "questions": [
    "who invented the World Wide Web?"
   ],
-  "calls": [],
+  "calls": [
+   [
+    "look_up",
+    {
+     "query": "The World Wide Web invented by"
+    }
+   ]
+  ],
   "answer": "The World Wide Web was invented by Tim Berners-Lee."
  },
  {
@@ -892,7 +943,7 @@
     }
    ]
   ],
-  "answer": "Each person gets 225."
+  "answer": "Each person pays 225 euros."
  },
  {
   "ok": true,
