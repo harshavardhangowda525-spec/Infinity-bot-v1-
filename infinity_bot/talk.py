@@ -139,7 +139,7 @@ class Talker:
         for piece in self._pieces(messages, "", sample, stop, 700 if code else 2400, True, begun):
             text += piece
             yield "text", piece
-            if until and time.monotonic() > until:
+            if piece and until and time.monotonic() > until:
                 yield "more", ""
                 return
         if not code or page:

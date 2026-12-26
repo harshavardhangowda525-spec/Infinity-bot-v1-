@@ -41,10 +41,10 @@ let fading; function say(text) { $("toast").textContent = text; clearTimeout(fad
 async function post(path, body, signal) {
   let answer;
   try { answer = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal }); }
-  catch (e) { if (e.name === "AbortError") throw e; throw new Error("Can't reach Infinity. Check your internet connection."); }
+  catch (e) { if (e.name === "AbortError") throw e; throw Object.assign(new Error("Can't reach Infinity. Check your internet connection."), { passing: true }); }
   if (!answer.ok) {
     const { error } = await answer.json().catch(() => ({}));  // ours is a sentence; the web host in front of the app sends other things
-    throw new Error(typeof error === "string" ? error : answer.status === 401 || answer.status === 403 ? "This link has expired, so Infi can't be reached. Open the newest link." : "Something went wrong. Please try again.");
+    throw Object.assign(new Error(typeof error === "string" ? error : answer.status === 401 || answer.status === 403 ? "This link has expired, so Infi can't be reached. Open the newest link." : "Something went wrong. Please try again."), { passing: answer.status === 409 || answer.status === 429 || answer.status >= 500 });
   }
   return answer;
 }
@@ -154,14 +154,17 @@ async function write(mine, body, name) {
   await Written.ready().catch(() => { /* the page still works in plain letters */ });
   draw();
   try {
-    for (let go = 0; !result && go < 8; go++) {  // a long page takes a few goes: each one carries on where the last one stopped
+    let spare = 6, afresh = !body.change, again = body.again;
+    for (let go = 0; !result && go < 20; go++) {  // a long page takes a few goes: each one carries on where the last one stopped
     const before = live.text.length;
-    const reader = (await post("/api/write", { ...body, begun: live.text }, work.signal)).body.pipeThrough(new TextDecoderStream()).getReader();
+    try {
+    const reader = (await post("/api/write", { ...body, again, begun: live.text }, work.signal)).body.pipeThrough(new TextDecoderStream()).getReader();
     for (let rest = ""; ;) {
-      const { done, value } = await reader.read().catch((e) => { if (e.name === "AbortError" || live.text.length === before) throw e; return { done: true }; }); if (done) break;
+      const { done, value } = await reader.read().catch((e) => { throw e.name === "AbortError" ? e : Object.assign(new Error("The connection dropped before the code was finished. Please try again."), { passing: true }); }); if (done) break;
       const rows = (rest + value).split("\n"); rest = rows.pop();
       for (const row of rows.filter(Boolean)) {
         const event = JSON.parse(row);
+        if (event.type === "say" && afresh) { afresh = false; again = !again; live.text = shown = ""; break; }  // it got lost: once more from the start, the other way
         if (event.type === "error" || event.type === "say") throw new Error(event.text);
         if (event.type === "code") result = event.text;
         if (event.type === "text") live.text += event.text;
@@ -170,7 +173,12 @@ async function write(mine, body, name) {
       drawLive();
       const part = live.change ? "" : Written.soFar(live.text); if (part !== shown) { shown = part; paint(true); }
     }
-    if (live.text.length === before) break;
+    if (!result && live.text.length === before && --spare < 0) break;
+    } catch (e) {  // a dropped connection, or Infi still busy with the answer that was dropped: wait, then carry on
+      if (!e.passing || (live.text.length === before && --spare < 0)) throw e;
+      await new Promise((r) => setTimeout(r, 4000));
+      if (work.signal.aborted) throw new DOMException("Stopped", "AbortError");
+    }
     }
     if (!result) throw new Error("The connection dropped before the code was finished. Please try again.");
   } finally { if (busy === work) busy = null; live = null; }

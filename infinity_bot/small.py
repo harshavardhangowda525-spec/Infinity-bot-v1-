@@ -44,7 +44,11 @@ class SmallBot(Talker):
         start, state = self.ready[code]
         if self.model.input_ids[:len(start)].tolist() != start or self.model.n_tokens < len(start):
             self.model.load_state(state)  # switching between chatting and planning
-        choice = {"temperature": 0.8, "top_p": 0.9, "top_k": 50} if sample else {"temperature": 0}
+        if code:
+            yield from self._read(tokens[:-1], stop)
+            if stop.is_set():
+                return
+        choice = {"temperature": 0.4 if code else 0.8, "top_p": 0.9, "top_k": 50} if sample else {"temperature": 0}
         pieces = self.model.create_completion(tokens, max_tokens=max_new_tokens, stream=True, repeat_penalty=1.0, min_p=0.0, **choice)
         try:
             for piece in pieces:
@@ -53,6 +57,19 @@ class SmallBot(Talker):
                 yield piece["choices"][0]["text"]
         finally:
             pieces.close()
+
+    def _read(self, tokens, stop, step=128):
+        """Reads a long message bit by bit, with a sign of life after each: a silent connection may be dropped."""
+        known = self.model.input_ids[:self.model.n_tokens].tolist()
+        same = next((i for i, (a, b) in enumerate(zip(known, tokens)) if a != b), min(len(known), len(tokens)))
+        if not same or len(tokens) - same <= step or not self.model._ctx.kv_cache_seq_rm(-1, same, -1):
+            return  # little to read: it is read when the answer starts
+        self.model.n_tokens = same
+        for i in range(same, len(tokens), step):
+            if stop.is_set():
+                return
+            self.model.eval(tokens[i:i + step])
+            yield ""
 
     def generate(self, conversations, contexts=None, max_new_tokens=120, code=False):
         """Next assistant message for each conversation, like Bot.generate."""
