@@ -60,7 +60,7 @@ class WebTests(unittest.TestCase):
             events = list(bot.stream([{"role": "user", "content": "who is the mayor of loha"}]))
         step = events[0][1]
         self.assertEqual(step["result"]["source"], "https://en.wikipedia.org/wiki/Mayor_of_Loha")
-        self.assertIn("The current Mayor of Loha is Mira Rao.", step["result"]["text"])
+        self.assertTrue(step["result"]["text"].startswith("The current Mayor of Loha is Mira Rao."))
         read = json.loads(bot.read[-1]["content"])
         self.assertEqual(set(read), {"title", "text"})
         self.assertEqual(events[-1], ("text", "It's Mira Rao."))

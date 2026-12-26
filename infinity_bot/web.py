@@ -150,23 +150,25 @@ def choose(query, title, facts, parts):
             chosen.add(i)
             room -= len(lines[i]) + 1
     rest = sorted(chosen - {0})
-    if about:  # what answers the question goes first: a small model reads the start best
+    if about or any(l.startswith("The current ") for l in lines[1:2]):  # what answers the question goes first: a small model reads the start best
         top = max(rest, key=lambda i: (share(lines[i]), -i), default=0)
         if not extra and top and share(lines[top]) > share(lines[0]):
             rest.remove(top)
             extra = [lines[top]]
-        return " ".join([*extra, lines[0], *(lines[i] for i in rest)])[:KEEP + 300]
+        better = [e for e in extra if share(e) > share(lines[0])]
+        return " ".join([*better, lines[0], *(e for e in extra if e not in better), *(lines[i] for i in rest)])[:KEEP + 300]
     return " ".join([lines[0], *(lines[i] for i in rest)])[:KEEP + 300]
 
 
 def wikipedia(query):
+    query = re.sub(r"\b(right now|at the moment|as of now|nowadays|these days|today|now|please|currently)\b", " ", query, flags=re.I).strip()
     words = {stem(w) for w in plain(query).split() if w not in SMALL}
     if not words:
         return None
 
     def fit(names):
         """The best article is named after what was asked, and after little else."""
-        return max(3 * len(words & n) - .9 * len(n - words) for n in ({stem(w) for w in plain(name).split()} for name in names))
+        return max(3 * len(words & n) - .9 * len(n - words) - (0 if words & n else 3) for n in ({stem(w) for w in plain(name).split()} for name in names))
     asked = _asked(query)
     try:
         names = _names(query, asked)
