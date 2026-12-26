@@ -81,7 +81,7 @@ class OnlineApp(App):
     """The normal app, living for one request, filled with the data the browser sent."""
     online = True
     patience = 60
-    longest = 200  # the server cuts every answer off after 300 seconds, and the last steps need some room
+    longest = 240  # the server cuts every answer off after 300 seconds, and the last steps need some room
 
     def __init__(self, docs, bot, talking):
         self.store = Store(":memory:")
