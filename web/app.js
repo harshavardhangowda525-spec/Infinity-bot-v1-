@@ -435,7 +435,7 @@ function openMenu(from, ...content) {
 }
 function modelMenu() {
   openMenu("model", ...[...data.versions].reverse().map((v) => h("button", { type: "button", onclick: async () => { closeMenu(); if (v !== data.version && await act("use_version", { version: v })) toast(`Now using ${data.model} ${v}.`); } },
-    h("b", {}, `${data.model} ${v}`, h("i", {}, v === data.version ? "In use" : "")), data.levels?.[v] && h("span", { class: "soft small" }, `${data.levels[v].about}. Test score: ${data.levels[v].right} of ${data.levels[v].of}`))), h("button", { type: "button", onclick: () => go("studio") }, h("b", {}, "Train a new version"), h("span", { class: "soft small" }, "Open Studio")));
+    h("b", {}, `${data.model} ${v}`, h("i", {}, v === data.version ? "In use" : "")), data.levels?.[v] && h("span", { class: "soft small" }, `${data.levels[v].about}. ${data.levels[v].of ? `Test score: ${data.levels[v].right} of ${data.levels[v].of}` : "Not scored yet"}`))), h("button", { type: "button", onclick: () => go("studio") }, h("b", {}, "Train a new version"), h("span", { class: "soft small" }, "Open Studio")));
 }
 
 // ---------------------------------------------------------------- training progress
