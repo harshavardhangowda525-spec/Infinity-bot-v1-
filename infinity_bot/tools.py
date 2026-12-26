@@ -114,7 +114,10 @@ LIBRARY = Library()
 
 def named(found, query):
     """Is the article about something the question names? If not, it may only look alike."""
-    return bool(found) and set(plain(found["title"]).split()) <= set(plain(query).split())
+    if not found:
+        return False
+    asked = plain(query).split()
+    return all(any(w == a or len(w) > 5 and w[:6] == a[:6] for a in asked) for w in plain(found["title"]).split())
 
 
 def look_up(query, live=False):

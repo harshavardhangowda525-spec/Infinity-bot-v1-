@@ -81,7 +81,7 @@ class Talker:
             result = run_tool("look_up", {"query": need[1]}, live=True) if need[0] == "fact" else web.search(need[1])
             if not result:  # the library is older: fine for facts, wrong for what is new
                 result = {"error": "nothing found"} if web.NOW.search(need[1]) or web.NOW.search(messages[-1]["content"]) else run_tool("look_up", {"query": need[1]})
-            if need[0] == "fact" and "source" not in result and not named(result if "title" in result else None, need[1]):
+            if need[0] == "fact" and not named(result if "title" in result else None, need[1]):
                 need = None  # answer as usual
         if need:
             yield "step", {"name": "look_up", "arguments": {"query": need[1]}, "result": result}
