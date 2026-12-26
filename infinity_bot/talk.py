@@ -6,7 +6,7 @@ import time
 
 from . import plan, web
 from .edits import apply, finish, finish_main
-from .tools import run_tool
+from .tools import named, run_tool
 
 TOOL_TAG = "<tool_call>"
 TOOL_CALL = re.compile(r"<tool_call>\s*(.*?)\s*(?:</tool_call>|$)", re.S)
@@ -68,9 +68,12 @@ class Talker:
                 return
             need = ("web", found["topic"]) if found["topic"] else None
         if need:
-            result = web.search(need[1])
+            result = run_tool("look_up", {"query": need[1]}, live=True) if need[0] == "fact" else web.search(need[1])
             if not result:  # the library is older: fine for facts, wrong for what is new
                 result = {"error": "nothing found"} if web.NOW.search(need[1]) or web.NOW.search(messages[-1]["content"]) else run_tool("look_up", {"query": need[1]})
+            if need[0] == "fact" and "source" not in result and not named(result if "title" in result else None, need[1]):
+                need = None  # answer as usual
+        if need:
             yield "step", {"name": "look_up", "arguments": {"query": need[1]}, "result": result}
             if "error" in result:
                 yield "text", "I searched, but I couldn't find anything about that. Could you ask it another way?"

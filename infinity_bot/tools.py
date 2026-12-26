@@ -112,10 +112,15 @@ def work_out(expression):
 LIBRARY = Library()
 
 
+def named(found, query):
+    """Is the article about something the question names? If not, it may only look alike."""
+    return bool(found) and set(plain(found["title"]).split()) <= set(plain(query).split())
+
+
 def look_up(query, live=False):
     """The library knows everyday things. The internet knows the rest, and what is new."""
     near = LIBRARY.find(query)
-    if live and not (near and set(plain(near["title"]).split()) <= set(plain(query).split())):
+    if live and not named(near, query):
         near = web.search(query) or near
     return near or {"error": "nothing found"}
 

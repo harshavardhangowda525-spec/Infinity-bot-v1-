@@ -9,3 +9,4 @@ wiki.parquet
 data/train_code.jsonl
 data/train_long.jsonl
 data/train_all.jsonl
+data/train_draw.jsonl

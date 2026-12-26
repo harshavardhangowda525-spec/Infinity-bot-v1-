@@ -38,6 +38,8 @@ NOT_WEB = re.compile(r"\b(weather|temperature|time|date|day|my|your|you|me|i|we)
 SAME = {"tall": "height", "high": "height", "long": "length", "big": "area", "old": "born", "won": "defeated winning awarded", "win": "defeated winning awarded", "winner": "defeated winning awarded", "cost": "price", "ceo": "ceo chief executive", "cm": "chief minister", "pm": "prime minister", "released": "release", "invented": "invention inventor invented", "people": "population", "richest": "wealthiest richest"}  # how a page says what people ask
 ROLES = set("current currently latest recent now president prime minister chief cm pm ceo captain governor king queen chairman coach mayor champion champions won win tall high old big population capital".split())
 SOUNDS = re.compile(r"\s*\((?=[^()]*(?:[ˈːəɪʊʌɑɒɔɛæŋʃʒθð]|pronunciation|[A-Z]{2,}-))[^()]*(?:\([^()]*\)[^()]*)*\)")  # how a name is said
+FACT = re.compile(r"^(?:(?:hey|hi|ok|infi|please|and|so)\b[\s,]*)*(?:(?:which|who|whose|when|where) .{6,}|what(?:'s| is| was| are| were| does| do| did| colou?r| kind| type| animal| country| city| year) .{4,}|how (?:tall|high|long|big|old|far|deep|many|heavy|fast|large) .{6,}|.{0,3}tell me about .{3,})", re.I)
+SUMS = re.compile(r"\d\s*[-+*/x×÷%^]|\b(times|plus|minus|divided|percent|squared?|convert|average|interest|fahrenheit|celsius|sum|total|bill|km|miles|kg|pounds)\b|\b(yesterday|last night|last weekend|this|that|it|its|he|she|his|her|they|their|there|those|these|clock|matter|trading|infi|infinity|website)\b", re.I)
 KEEP = 900  # characters the model gets to read
 
 
@@ -55,6 +57,8 @@ def wants(text):
         return "web", ASKED.sub("", text).strip(" ?.!")
     if NOW.search(text) and not NOT_WEB.search(text) and len(text.split()) > 2:
         return "web", text.strip(" ?.!")
+    if FACT.match(text) and not SUMS.search(text) and not NOT_WEB.search(text):  # better read than guessed from memory
+        return "fact", text.strip(" ?.!")
     return None
 
 
@@ -75,6 +79,7 @@ def _get(url, params=None):
 
 def bare(page):
     """The words of a piece of HTML."""
+    page = re.sub(r"(?s)\{\{.*?\}\}", " ", page)  # notes for editors
     page = re.sub(r"(?s)<(script|style|sup|math|figure)\b.*?</\1>", " ", page)
     return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", page))).replace(" ,", ",").replace(" .", ".").replace("( ", "(").replace(" )", ")").strip()
 

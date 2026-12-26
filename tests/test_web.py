@@ -51,7 +51,7 @@ class WebTests(unittest.TestCase):
 
     def test_knows_when_to_search(self):
         for text, need in {"search the internet for tigers": ("web", "tigers"), "who is the ceo of google": ("web", "who is the ceo of google"), "whats the latest news": ("news", "whats the latest news"),
-                           "hello": None, "what is the time now": None, "good news, i got the job": None, "whats the weather today": None, "look, i need help": None, "who are you": None}.items():
+                           "hello": None, "what is photosynthesis?": ("fact", "what is photosynthesis"), "what is 5 plus 5": None, "how are you": None, "what is the time now": None, "good news, i got the job": None, "whats the weather today": None, "look, i need help": None, "who are you": None}.items():
             self.assertEqual(web.wants(text), need, text)
 
     def test_reads_pages_and_says_where_from(self):
@@ -94,6 +94,14 @@ class WebTests(unittest.TestCase):
             for _ in range(3):
                 self.assertIsNone(web.search("mayor of loha"))
         self.assertEqual(len(asked), 2)  # one for the search, one for the pages
+
+    def test_a_fact_it_cannot_find_is_answered_as_usual(self):
+        def broken(*args, **options):
+            raise requests.ConnectionError
+        with patch("requests.get", broken), patch("infinity_bot.web.Library.find", return_value=None), patch("infinity_bot.tools.LIBRARY.find", return_value=None):
+            bot = Says()
+            self.assertEqual(list(bot.stream([{"role": "user", "content": "what is photosynthesis?"}])), [("text", "It's Mira Rao.")])
+        self.assertEqual(len(bot.read), 1)
 
     def test_only_one_version_is_loaded(self):
         loaded = []

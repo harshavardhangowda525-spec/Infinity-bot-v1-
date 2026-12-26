@@ -40,6 +40,13 @@ def encode(tokenizer, messages, context="", code=False, given=False):
     return ids, labels
 
 
+def only_end(tokenizer, ids, labels, part):
+    """Practise only the last part of an unfinished answer: no lesson in what comes before it, or in stopping there."""
+    stop = max(i for i, x in enumerate(labels) if x != IGNORE)
+    size = len(tokenizer(part)["input_ids"])
+    return ids[:stop], [IGNORE] * (stop - size) + ids[stop - size:stop]
+
+
 def lesson_chats(lessons):
     """Each correction is repeated in a few typing styles, so it sticks."""
     for lesson in lessons:
@@ -138,6 +145,7 @@ def main():
     with open(args.data, encoding="utf-8") as f:
         rows = [json.loads(line) for line in f]
     examples = [(*encode(tokenizer, row["messages"], row.get("context", ""), row.get("code", False), row.get("given", False)), row.get("code", False)) for row in rows]
+    examples = [(*only_end(tokenizer, *e[:2], row["part"]), e[2]) if "part" in row else e for e, row in zip(examples, rows)]
     examples = [e for e in examples if len(e[0]) <= LONGEST]
     prefix = {code: shared_prefix([e for e in examples if e[2] == code]) for code in {e[2] for e in examples}}
     rng.shuffle(examples)
