@@ -13,7 +13,7 @@ def chat(*texts):
 class NameTests(unittest.TestCase):
     def test_asks_back_when_it_does_not_know(self):
         for text in ["what's my name", "Whats my name?", "what is my name", "do you know my name", "do you remember my name?", "who am i", "tell me my name", "can you tell me what i'm called?",
-                     "hey infi, what’s my name?", "What was my name again?", "say my name"]:
+                     "hey infi, what’s my name?", "What was my name again?", "say my name", "what is my name infi", "what's my name bro", "tell my name", "my name?"]:
             self.assertEqual(names.reply(chat(text)), names.ASK_BACK, text)
 
     def test_leaves_other_questions_alone(self):

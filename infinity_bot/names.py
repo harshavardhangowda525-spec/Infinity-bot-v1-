@@ -4,7 +4,7 @@ import re
 ASK_BACK = "I don't know your name yet. What is it? Tell me now and I'll remember it for next time."
 ASKS = re.compile(r"\b(what(?:'?s| is| was)? my (?:first |full )?name|who am i\b(?! talking| speaking| chatting)|what(?:'s| is| am| do you| should you)? ?(?:i'?m|am i|i am|call me|you call me) ?(?:called|named)?$"
                   r"|(?:do|did|can|could) (?:you|u) (?:\w+ ){0,3}(?:know|remember|recall|tell|say|guess)(?: me)? (?:what )?(?:my name|who i am|what i'?m called)|(?:tell|remind) me (?:what )?(?:my name|what i'?m called|who i am)"
-                  r"|say my name|(?:know|remember|forgot|forgotten|forget) my name|what i'?m called)", re.I)
+                  r"|(?:say|tell|guess) my name|^(?:and |so |hey |infi,? )*my name$|(?:know|remember|forgot|forgotten|forget) my name|what i'?m called)", re.I)
 WORD = r"[^\W\d_][^\W\d_'’.-]*(?:[-'’][^\W\d_]+)*\.?"
 TOLD = re.compile(rf"\b(?:my (?:first |full )?name(?:'?s| is)|i(?:'?m| am) called|(?:you can |please |just )?call me|(?:people|friends|everyone) calls? me)\s+(?:mr\.? |ms\.? |mrs\.? |dr\.? )?({WORD}(?: {WORD}){{0,3}})", re.I)
 BARE = re.compile(rf"^(?:(?:oh|ok|okay|yes|yeah|sure|hi|hey|well),? )?(?:it'?s |it is |i'?m |i am |this is |the name'?s )?({WORD}(?: {WORD}){{0,2}})[.!]*$", re.I)
