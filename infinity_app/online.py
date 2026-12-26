@@ -112,6 +112,8 @@ class OnlineApp(App):
         try:
             yield None
             for event in events:
+                if event["type"] == "memory":
+                    event = {**event, "docs": self._chat_doc(event["id"])}
                 if event["type"] == "chat":
                     key = event["id"]
                     event = {**event, "docs": self._chat_doc(key)}

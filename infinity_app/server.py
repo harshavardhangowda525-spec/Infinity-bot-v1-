@@ -7,6 +7,7 @@ import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
+from infinity_bot import names
 from infinity_bot.config import MODEL_NAME, ROOT, build_context
 from infinity_bot.talk import for_reading, tool_call_message
 
@@ -150,21 +151,36 @@ class App:
                 key = self.store.add("chat", {**chat, "messages": messages})
             project = self.store.get("project", chat["project"]) or {}
             manner = " ".join(filter(None, [self.store.settings().get("manner", ""), project.get("about", "")]))
+            memory = None if again else self.learn_name(messages)
             context = build_context([m["text"] for m in self.store.all("memory")], manner)
             stream = self.bot.stream(for_model(messages), context, zone=data.get("zone"),
                                      live=data.get("live") is not False, sample=again)
         except BaseException:
             self.talking.release()
             raise
-        events = self._answer(key, messages, stream)
+        events = self._answer(key, messages, stream, memory)
         next(events)  # step inside, so that closing it always frees the lock
         return events
 
-    def _answer(self, key, messages, stream):
+    def learn_name(self, messages):
+        """Keeps the name someone tells, in place of an older one. Gives back which memory it is."""
+        before = messages[-2]["text"] if len(messages) > 1 else ""
+        name = names.told(messages[-1]["text"], before)
+        if not name:
+            return None
+        for m in self.store.all("memory"):
+            if m["text"].startswith("My name is "):
+                self.store.update("memory", m["id"], text=f"My name is {name}")
+                return m["id"]
+        return self.store.add("memory", {"text": f"My name is {name}"})
+
+    def _answer(self, key, messages, stream, memory=None):
         answer, steps = "", []
         try:
             yield None
             yield {"type": "chat", "id": key}
+            if memory:
+                yield {"type": "memory", "id": memory}
             for kind, value in stream:
                 if kind == "step":
                     steps.append(value)

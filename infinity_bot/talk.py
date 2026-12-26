@@ -4,7 +4,7 @@ import re
 import threading
 import time
 
-from . import plan, web
+from . import names, plan, web
 from .edits import apply, finish, finish_main, readable, true_colour
 from .tools import named, run_tool
 
@@ -64,6 +64,10 @@ class Talker:
         """Answer the last user message. Yields ("step", {...}) for tools and ("text", piece) for words."""
         stop = stop or threading.Event()
         messages = list(messages)
+        about_name = names.reply(messages, context) if messages else None
+        if about_name:
+            yield "text", about_name
+            return
         need = web.wants(messages[-1]["content"]) if live and messages else None
         if need and need[0] == "news":
             found = web.news(need[1])

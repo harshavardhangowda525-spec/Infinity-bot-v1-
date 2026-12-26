@@ -151,7 +151,8 @@ async function talk(text) {
       rest = lines.pop();
       for (const line of lines) {
         const event = JSON.parse(line);
-        if (event.docs) { keepChat(event.docs, event.type === "chat" && !here.id); [doc] = event.docs; saved = event.type === "saved"; }
+        if (event.type === "memory") { if (event.docs) keepChat(event.docs, true); }
+        else if (event.docs) { keepChat(event.docs, event.type === "chat" && !here.id); [doc] = event.docs; saved = event.type === "saved"; }
         if (event.type === "chat") here.id = event.id;
         else if (event.type === "step") { answer.labels.push(event.label); steps.push(event.step); answer.steps = steps; }
         else if (event.type === "text") answer.text += event.text;
