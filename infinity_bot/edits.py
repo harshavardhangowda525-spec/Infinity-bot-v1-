@@ -1,4 +1,5 @@
 """Website code as Infi writes it: changed lines, and tidying what was cut short."""
+import colorsys
 import difflib
 import re
 
@@ -52,6 +53,39 @@ def finish(code):
         if f"</{tag}>" not in code:
             code += f"\n</{tag}>"
     return code
+
+
+# hue, strength and lightness of each colour Infi knows by name
+SHADES = {"orange": (16, .95, .58), "red": (4, .8, .54), "pink": (336, .95, .68), "purple": (258, .85, .66), "blue": (221, .95, .61), "sky": (202, .88, .62),
+          "teal": (173, .75, .38), "green": (146, .52, .4), "lime": (76, .88, .55), "yellow": (45, .98, .56), "gold": (40, .62, .54), "brown": (25, .48, .42)}
+SHADE = re.compile(r"\s*--(bg|ink|hot|card):#([0-9a-f]{6});\s*")
+
+
+def true_colour(line, before):
+    """One colour line of a homepage. Infi first writes the colour's name; if the number is another colour, this puts it right."""
+    name, found = re.search(r"/\* (\w+), \w+, \w+ \*/", before), SHADE.fullmatch(line)
+    if not name or name[1] not in SHADES or not found:
+        return line
+    hue, strength, light = SHADES[name[1]]
+    h, l, s = colorsys.rgb_to_hls(*(int(found[2][i:i + 2], 16) / 255 for i in (0, 2, 4)))
+    away = abs(h * 360 - hue) % 360
+    if s < .05 or min(away, 360 - away) <= 25:
+        return line
+    if found[1] == "hot":
+        l, s = light, strength
+    number = "".join(f"{round(v * 255):02x}" for v in colorsys.hls_to_rgb(hue / 360, l, s))
+    return line.replace(found[2], number)
+
+
+def readable(line, before):
+    """The colour of words on a button: black or white, whichever can be read on it."""
+    hot = re.search(r"--hot:#([0-9a-f]{6});", before)
+    if not hot or not re.fullmatch(r"\s*--on:#[0-9a-f]{6};\s*", line):
+        return line
+    r, g, b = ((v / 12.92 if v <= .04 else ((v + .055) / 1.055) ** 2.4) for v in (int(hot[1][i:i + 2], 16) / 255 for i in (0, 2, 4)))
+    light = .2126 * r + .7152 * g + .0722 * b
+    dark_words, white_words = (light + .05) / .055, 1.05 / (light + .05)
+    return re.sub("#[0-9a-f]{6}", "#111111" if dark_words > white_words + 1.5 or white_words < 3.4 else "#ffffff", line)
 
 
 def finish_main(code):

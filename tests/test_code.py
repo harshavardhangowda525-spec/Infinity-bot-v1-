@@ -7,7 +7,7 @@ from data.coding import a_change, homepage, inner, lessons
 from data.trades import HELD_OUT, KINDS
 from data.websites import a_brief
 from infinity_bot.edits import apply, changed_lines, finish, finish_main, titles
-from infinity_bot.talk import Talker
+from infinity_bot.talk import OPENING, Talker
 
 
 class Says(Talker):
@@ -15,7 +15,8 @@ class Says(Talker):
         self.text = text
 
     def _pieces(self, *args, **options):
-        yield from re.findall(r".{1,9}", self.text, re.S)
+        begun = args[6] if self.text.startswith(args[6]) else ""
+        yield from re.findall(r".{1,9}", self.text[len(begun):], re.S)
 
 
 class CodeTests(unittest.TestCase):
@@ -71,7 +72,7 @@ class LongTests(unittest.TestCase):
             self.assertIn('role="img" aria-label="', talk[1]["content"])
 
     def test_carries_on_when_time_is_up(self):
-        page = "<!DOCTYPE html>\n<style>\na{}\n</style>\n<body>\n<main>\n<p>Hi</p>\n</main>\n</body>\n</html>"
+        page = OPENING + "Farm</title>\n<style>\na{}\n</style>\n<body>\n<main>\n<p>Hi</p>\n</main>\n</body>\n</html>"
 
         class Slow(Talker):
             def _pieces(self, *args, **options):
@@ -86,6 +87,23 @@ class LongTests(unittest.TestCase):
             self.assertEqual(events[-1][0], "more")
         self.assertEqual(events[-1], ("code", page))
         self.assertGreater(goes, 50)
+
+    def test_the_colour_is_the_one_it_names(self):
+        page = OPENING + "A</title>\n<style>\n/* green, light, calm */\n:root{\n--bg:#f1f5fd;\n--ink:#111622;\n--hot:#3d79fa;\n--on:#ffffff;\n--card:#cedbf6;\n}\na{}\n</style>\n<body>\n<main>\n<p>Hi</p>\n</main>\n</body>\n</html>"
+
+        class Letters(Talker):
+            def __init__(self, page):
+                self.page = page
+
+            def _pieces(self, *args, **options):
+                yield from self.page[len(args[6]):]
+        events = list(Letters(page).write("A farm, use green"))
+        code = events[-1][1]
+        self.assertEqual("".join(text for kind, text in events if kind == "text"), code)
+        r, g, b = (int(code.split("--hot:#")[1][i:i + 2], 16) for i in (0, 2, 4))
+        self.assertTrue(g > r and g > b)
+        self.assertEqual(code.split("a{}")[1], page.split("a{}")[1])
+        self.assertEqual(list(Letters(code).write("A farm, use green"))[-1][1], code)
 
     def test_long_messages(self):
         from data.long_briefs import lessons as long_lessons

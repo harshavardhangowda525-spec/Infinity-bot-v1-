@@ -5,7 +5,7 @@ import threading
 import time
 
 from . import plan, web
-from .edits import apply, finish, finish_main
+from .edits import apply, finish, finish_main, readable, true_colour
 from .tools import named, run_tool
 
 TOOL_TAG = "<tool_call>"
@@ -13,6 +13,12 @@ TOOL_CALL = re.compile(r"<tool_call>\s*(.*?)\s*(?:</tool_call>|$)", re.S)
 MAX_TOOL_ROUNDS = 2
 MAX_HISTORY = 12  # messages kept, so long chats stay fast
 LOST = "Sorry, I couldn't work that out. Could you ask me another way?"
+OPENING = """<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>"""  # the same for every website
 LIVE = {"get_time", "get_weather"}
 LIVE_OFF = "The internet is off, so I can't check that. You can turn it on below the message box."
 
@@ -135,13 +141,26 @@ class Talker:
         messages, stop = [{"role": "user", "content": brief}], stop or threading.Event()
         if code:
             messages += [{"role": "assistant", "content": code}, {"role": "user", "content": f"Write the {page} page." if page else change}]
-        text = begun
+        if not begun and not change:  # a page always starts like this; without it Infi may start with notes
+            begun = "<main>\n<style>\n" if code else OPENING
+            yield "text", begun
+        text, held = begun, ""
         for piece in self._pieces(messages, "", sample, stop, 700 if code else 2400, True, begun):
+            if piece and not code and ":root{" in (text + piece)[-400:] and "}" not in text.rpartition(":root{")[2]:
+                *rows, held = (held + piece).split("\n")  # the colours: whole lines, checked against the colour's name
+                piece = ""
+                for row in rows:
+                    piece += readable(true_colour(row, text + piece), text + piece) + "\n"
+                if "}" in held:
+                    piece, held = piece + held, ""
+            elif held:
+                piece, held = held + piece, ""
             text += piece
             yield "text", piece
             if piece and until and time.monotonic() > until:
                 yield "more", ""
                 return
+        text += held
         if not code or page:
             done = finish_main(text) if page else finish(text)
             yield ("code", done) if done else ("say", "I lost my way in that code. Please try again.")
