@@ -15,7 +15,7 @@
    "hey man, good to see you"
   ],
   "calls": [],
-  "answer": "You're welcome! What can I do for you?"
+  "answer": "You're welcome! What's up with you?"
  },
  {
   "ok": true,
@@ -63,13 +63,13 @@
   "answer": "Why don't scientists trust atoms? Because they make up everything!"
  },
  {
-  "ok": true,
+  "ok": false,
   "group": "chat",
   "questions": [
    "i failed my driving test and feel terrible"
   ],
   "calls": [],
-  "answer": "That's really bad news. I'm sorry for you."
+  "answer": "That's tough. I'm here if you'd like to tell me what happened."
  },
  {
   "ok": true,
@@ -96,7 +96,7 @@
    "which bot am i talking to"
   ],
   "calls": [],
-  "answer": "I'm Infi, your AI assistant. Nice to meet you!"
+  "answer": "I'm Infi! I'm a small assistant built on an open model called Qwen3."
  },
  {
   "ok": true,
@@ -105,7 +105,7 @@
    "is this chatgpt or something else?"
   ],
   "calls": [],
-  "answer": "I'm Infi, your AI assistant. Nice to meet you!"
+  "answer": "I'm an AI assistant called Infi, so not human, but happy to chat."
  },
  {
   "ok": true,
@@ -114,7 +114,7 @@
    "are you made by openai?"
   ],
   "calls": [],
-  "answer": "I'm Infi. I'm made by OpenAI."
+  "answer": "I'm an AI assistant called Infi, so I wasn't made by openAI, but I was trained on top of an open model called Qwen3."
  },
  {
   "ok": true,
@@ -142,7 +142,7 @@
     {}
    ]
   ],
-  "answer": "It's 4:37 PM."
+  "answer": "The time is 4:37 PM."
  },
  {
   "ok": true,
@@ -156,7 +156,7 @@
     {}
    ]
   ],
-  "answer": "It's 4:37 PM."
+  "answer": "The time is 4:37 PM."
  },
  {
   "ok": true,
@@ -170,7 +170,7 @@
     {}
    ]
   ],
-  "answer": "It's 4:37 PM."
+  "answer": "The time is 4:37 PM."
  },
  {
   "ok": true,
@@ -214,7 +214,7 @@
     }
    ]
   ],
-  "answer": "It's 4:37 PM in Casablanca."
+  "answer": "The time in Casablanca is 4:37 PM."
  },
  {
   "ok": true,
@@ -262,7 +262,7 @@
     }
    ]
   ],
-  "answer": "It's 4:37 PM in Kathmandu."
+  "answer": "The time in Kathmandu is 4:37 PM."
  },
  {
   "ok": true,
@@ -294,7 +294,7 @@
     }
    ]
   ],
-  "answer": "It's 13°C with light rain in Marrakesh right now."
+  "answer": "Marrakesh is at 13°C with light rain right now."
  },
  {
   "ok": true,
@@ -342,7 +342,7 @@
     }
    ]
   ],
-  "answer": "Yes, Bergen is at 13°C with light rain right now."
+  "answer": "It's 13°C with light rain in Bergen right now."
  },
  {
   "ok": true,
@@ -399,7 +399,7 @@
    "hey, how's the weather looking?"
   ],
   "calls": [],
-  "answer": "I can check that. What city are you in?"
+  "answer": "Sure! Which city are you in?"
  },
  {
   "ok": true,
@@ -408,7 +408,7 @@
    "should i wear a jacket today?"
   ],
   "calls": [],
-  "answer": "I can check that. What city are you in?"
+  "answer": "Sure! Which city are you in?"
  },
  {
   "ok": true,
@@ -417,7 +417,7 @@
    "could you check what the weather is like"
   ],
   "calls": [],
-  "answer": "I can check that. What city are you in?"
+  "answer": "Sure! Which city are you in?"
  },
  {
   "ok": true,
@@ -426,7 +426,7 @@
    "is it nice out?"
   ],
   "calls": [],
-  "answer": "I can check that. What city are you in?"
+  "answer": "Sure! Which city are you in?"
  },
  {
   "ok": true,
@@ -477,7 +477,7 @@
     }
    ]
   ],
-  "answer": "Winnipeg is at 13°C with light rain right now."
+  "answer": "It's 13°C with light rain in Winnipeg right now."
  },
  {
   "ok": true,
@@ -513,7 +513,7 @@
    "what's the capital city of Italy?"
   ],
   "calls": [],
-  "answer": "The capital of Italy is Rome."
+  "answer": "The capital city of Italy is Rome."
  },
  {
   "ok": true,
@@ -574,7 +574,7 @@
    "which planet is known as the red planet?"
   ],
   "calls": [],
-  "answer": "Mercury is the only planet known to be reddish."
+  "answer": "Mercury is the only planet known to have an atmosphere, and it is the closest planet to the Sun."
  },
  {
   "ok": false,
@@ -608,7 +608,7 @@
     }
    ]
   ],
-  "answer": "I looked it up, but the page I found, Big business, doesn't say."
+  "answer": "Tesla's stock price is $641 billion."
  },
  {
   "ok": true,
@@ -617,7 +617,7 @@
    "what did my wife buy yesterday?"
   ],
   "calls": [],
-  "answer": "I don't know that, because you haven't told me."
+  "answer": "I can't see past conversations, so I really don't know."
  },
  {
   "ok": true,
@@ -720,7 +720,7 @@
   "answer": "The Starry Night was painted by Vincent van Gogh."
  },
  {
-  "ok": true,
+  "ok": false,
   "group": "library",
   "questions": [
    "what is photosynthesis?"
@@ -733,7 +733,7 @@
     }
    ]
   ],
-  "answer": "Photosynthesis is how plants and some microorganisms make carbohydrates. It is an endothermic chemical process which uses sunlight to turn carbon dioxide into sugars."
+  "answer": "Photosynthesis is how plants and some microorganisms make carbohydrates."
  },
  {
   "ok": true,
@@ -745,7 +745,7 @@
    [
     "look_up",
     {
-     "query": "Machu Picchu country"
+     "query": "Machu Picchu location"
     }
    ]
   ],
@@ -765,7 +765,7 @@
     }
    ]
   ],
-  "answer": "Maria Salomea Sk\\u0142odowska\\u2013Curie was a Polish physicist, chemist and feminist. She did research on radioactivity."
+  "answer": "Maria Salomea Sk\\u0142odowska\\u2013Curie was a Polish physicist, chemist and feminist."
  },
  {
   "ok": true,
@@ -781,7 +781,7 @@
     }
    ]
   ],
-  "answer": "The Great Barrier Reef is the world's largest coral reef. It is near the coast of Queensland, Australia."
+  "answer": "The Great Barrier Reef is the world's largest coral reef."
  },
  {
   "ok": true,
@@ -813,7 +813,7 @@
     }
    ]
   ],
-  "answer": "Medicine is the science that deals with diseases in humans. Medical workers treat injuries."
+  "answer": "Medicine is the science that deals with diseases in humans."
  },
  {
   "ok": true,
@@ -825,14 +825,14 @@
    [
     "look_up",
     {
-     "query": "Mount Kilimanjaro"
+     "query": "Mount Kilimanjaro location"
     }
    ]
   ],
-  "answer": "Kilimanjaro is a mountain in northeastern Tanzania."
+  "answer": "Mount Kilimanjaro is located in Tanzania."
  },
  {
-  "ok": true,
+  "ok": false,
   "group": "library",
   "questions": [
    "what kind of animal is an axolotl?"
@@ -841,11 +841,11 @@
    [
     "look_up",
     {
-     "query": "An axolotl is a type of amphibian"
+     "query": "An axolotl is an animal"
     }
    ]
   ],
-  "answer": "An axolotl is a type of amphibian."
+  "answer": "An axolotl is an animal."
  },
  {
   "ok": true,
@@ -889,11 +889,11 @@
    [
     "look_up",
     {
-     "query": "The Eiffel Tower built"
+     "query": "the Eiffel Tower built"
     }
    ]
   ],
-  "answer": "The Eiffel Tower was built in 1887."
+  "answer": "The Eiffel Tower was built between 1887 and 1889."
  },
  {
   "ok": true,
@@ -941,7 +941,7 @@
     }
    ]
   ],
-  "answer": "Each person gets 225."
+  "answer": "Each person gets 225 dollars."
  },
  {
   "ok": true,

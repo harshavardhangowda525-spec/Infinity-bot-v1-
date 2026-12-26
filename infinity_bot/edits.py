@@ -88,6 +88,24 @@ def readable(line, before):
     return re.sub("#[0-9a-f]{6}", "#111111" if dark_words > white_words + 1.5 or white_words < 3.4 else "#ffffff", line)
 
 
+MOVING = re.compile(r"\.(spin|sway|float|puff|beat|draw)\{|@keyframes (spin|sway|float|puff|beat|draw)\{|</style>$")
+
+
+def movement(line, before, moves):
+    """A drawing moves in a way that suits the business. Infi writes that movement before it draws: this makes it the right one.
+    `moves` holds the (name, rule, frames) for this business. Gives back the line, or "" for one to leave out, or None to keep it."""
+    rule, frames = re.match(r"\.(spin|sway|float|puff|beat|draw)\{", line), re.match(r"@keyframes (spin|sway|float|puff|beat|draw)\{", line)
+    if line == "</style>":
+        late = [r for name, r, f in moves if r not in before] + [f for name, r, f in moves if f not in before]
+        return "\n".join(late + [line]) if late else None
+    if not rule and not frames:
+        return None
+    right = [(r if rule else f) for name, r, f in moves]
+    if line in right:
+        return None
+    return "\n".join(r for r in right if r not in before)
+
+
 def finish_main(code):
     """The same for another page, of which only <main> is written."""
     start = code.find("<main>")

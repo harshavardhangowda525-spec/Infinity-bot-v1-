@@ -4,8 +4,10 @@ import re
 import threading
 import time
 
+from data.drawings import ART, MOVES
+
 from . import names, plan, web
-from .edits import apply, finish, finish_main, readable, true_colour
+from .edits import MOVING, apply, finish, finish_main, movement, readable, true_colour
 from .tools import named, run_tool
 
 TOOL_TAG = "<tool_call>"
@@ -137,6 +139,50 @@ class Talker:
         else:
             yield "plan", plan.write(plan.tidy(new, brief, several(new) if old else whole))
 
+    def _homepage(self, messages, sample, stop, text):
+        """The homepage as it is written. In the styles, each line is read before it is shown: a colour or movement that
+        doesn't suit what Infi itself said is put right, and Infi carries on from there."""
+        moves = None
+        while True:
+            line, again = "", False
+            pieces = self._pieces(messages, "", sample, stop, 2400, True, text)
+            for piece in pieces:
+                if not piece or "</style>" in text:
+                    text += piece
+                    yield piece
+                    continue
+                *rows, line = (line + piece).split("\n")
+                for row in rows:
+                    right = readable(true_colour(row, text), text)
+                    if right == row and moves is None and MOVING.match(row):
+                        moves = self._moves(messages, stop, text)
+                        again = True  # reading the name moved the model on: go back to this line
+                    fixed = movement(row, text, moves) if moves is not None else None
+                    right = right if fixed is None else fixed
+                    new = right + "\n" if right or not row else ""
+                    text += new
+                    yield new
+                    again = again or right != row
+                    if again:
+                        break
+                if again:
+                    break
+            pieces.close()
+            if stop.is_set() or not again:
+                yield line
+                return
+
+    def _moves(self, messages, stop, text):
+        """How the drawing should move: Infi names the business, as it does on the drawing, and each kind has its movement."""
+        name, pieces = "", self._pieces(messages, "", False, stop, 2400, True, text + '</style>\n</head>\n<body>\n<main>\n<svg role="img" aria-label="')
+        for piece in pieces:
+            name += piece
+            if '"' in name or len(name) > 40:
+                break
+        pieces.close()
+        drawing = "\n".join(ART.get(name.split('"')[0], []))
+        return [(move, *MOVES[move]) for move in MOVES if f'class="{move}"' in drawing] if drawing else None
+
     def write(self, brief, code="", page="", change="", sample=False, stop=None, begun="", until=None):
         """Write a homepage, another page of it, or a change to it, as code.
 
@@ -148,23 +194,13 @@ class Talker:
         if not begun and not change:  # a page always starts like this; without it Infi may start with notes
             begun = "<main>\n<style>\n" if code else OPENING
             yield "text", begun
-        text, held = begun, ""
-        for piece in self._pieces(messages, "", sample, stop, 700 if code else 2400, True, begun):
-            if piece and not code and ":root{" in (text + piece)[-400:] and "}" not in text.rpartition(":root{")[2]:
-                *rows, held = (held + piece).split("\n")  # the colours: whole lines, checked against the colour's name
-                piece = ""
-                for row in rows:
-                    piece += readable(true_colour(row, text + piece), text + piece) + "\n"
-                if "}" in held:
-                    piece, held = piece + held, ""
-            elif held:
-                piece, held = held + piece, ""
+        text = begun
+        for piece in self._homepage(messages, sample, stop, begun) if not code else self._pieces(messages, "", sample, stop, 700, True, begun):
             text += piece
             yield "text", piece
             if piece and until and time.monotonic() > until:
                 yield "more", ""
                 return
-        text += held
         if not code or page:
             done = finish_main(text) if page else finish(text)
             yield ("code", done) if done else ("say", "I lost my way in that code. Please try again.")

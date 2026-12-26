@@ -105,6 +105,32 @@ class LongTests(unittest.TestCase):
         self.assertEqual(code.split("a{}")[1], page.split("a{}")[1])
         self.assertEqual(list(Letters(code).write("A farm, use green"))[-1][1], code)
 
+    def test_the_movement_suits_the_business(self):
+        from data.drawings import ART, MOVES
+        for kind in ("cafe", "gym", "hotel"):
+            right = [m for m in MOVES if f'class="{m}"' in "\n".join(ART[kind])]
+            wrong = "spin" if "spin" not in right else "beat"
+            for wrote in ([wrong], [], right):
+                page = (OPENING + "A</title>\n<style>\na{}\n" + "".join(MOVES[m][0] + "\n" for m in wrote) + "b{}\n" + "".join(MOVES[m][1] + "\n" for m in wrote)
+                        + "</style>\n<body>\n<main>\n<p>Hi</p>\n</main>\n</body>\n</html>")
+
+                class Model(Talker):
+                    def _pieces(self, *args, **options):
+                        if args[6].endswith('aria-label="'):
+                            yield from kind + '" viewBox'
+                            return
+                        done = args[6].rstrip("\n").split("\n")[-1]  # carries on after the last line it finds
+                        rest = page[len(args[6]):] if page.startswith(args[6]) else page.split("\nb{}\n")[1] if done == "b{}" or done.startswith("@") else "b{}\n" + page.split("\nb{}\n")[1] if done != "</style>" else page.split("</style>\n")[1]
+                        if done.startswith("@") and not page.startswith(args[6]):
+                            rest = page[page.index("</style>"):]
+                        yield from re.findall(r".{1,7}", rest, re.S)
+                code = list(Model().write("A " + kind))[-1][1]
+                head = code.split("</style>")[0]
+                for m in MOVES:
+                    self.assertEqual((MOVES[m][0] in head, MOVES[m][1] in head), (m in right,) * 2, (kind, wrote, m))
+                self.assertEqual(code.count("</style>"), 1)
+                self.assertTrue(code.endswith("<p>Hi</p>\n</main>\n</body>\n</html>"))
+
     def test_long_messages(self):
         from data.long_briefs import lessons as long_lessons
         some = long_lessons(40, seed=3)
