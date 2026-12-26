@@ -131,6 +131,20 @@ class LongTests(unittest.TestCase):
                 self.assertEqual(code.count("</style>"), 1)
                 self.assertTrue(code.endswith("<p>Hi</p>\n</main>\n</body>\n</html>"))
 
+    def test_nothing_stray_after_a_drawing(self):
+        top = OPENING + "A</title>\n<style>\na{}\n</style>\n<body>\n<main>\n<svg>\n<path/>\n</svg>"
+        rest = "\n<h1>Hi</h1>\n</main>\n</body>\n</html>"
+
+        class Model(Talker):
+            def _pieces(self, *args, **options):
+                begun = args[6]
+                text = (top + rest)[len(begun):] if begun.endswith("</svg>\n") else (top + "bite mark" + rest)[len(begun):]
+                yield from re.findall(rf".{{1,{size}}}", text, re.S)
+        for size in range(1, 30):
+            events = list(Model().write("A shop"))
+            self.assertEqual(events[-1], ("code", top + rest), size)
+            self.assertEqual("".join(x for k, x in events if k == "text"), top + rest)
+
     def test_long_messages(self):
         from data.long_briefs import lessons as long_lessons
         some = long_lessons(40, seed=3)

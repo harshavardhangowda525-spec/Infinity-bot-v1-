@@ -148,8 +148,14 @@ class Talker:
             pieces = self._pieces(messages, "", sample, stop, 2400, True, text)
             for piece in pieces:
                 if not piece or "</style>" in text:
+                    end = (text + piece).rfind("</svg>") + 6
+                    if end > max(len(text), 6) and (text + piece)[end:end + 1] != "\n":  # a drawing ends with its line; what follows it here is stray
+                        piece = (text + piece)[len(text):end] + "\n"
+                        again = True
                     text += piece
                     yield piece
+                    if again:
+                        break
                     continue
                 *rows, line = (line + piece).split("\n")
                 for row in rows:
