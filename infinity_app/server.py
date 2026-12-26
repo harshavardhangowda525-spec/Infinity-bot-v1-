@@ -330,6 +330,7 @@ class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     app = None
     max_body = 3_500_000
+    timeout = 60  # a page that stopped listening must not keep Infi busy
 
     def log_message(self, *args):
         pass
@@ -368,7 +369,7 @@ class Handler(BaseHTTPRequestHandler):
         except Problem as problem:
             self.close_connection = True  # part of the request may be unread
             self.send({"error": str(problem)}, problem.status)
-        except (BrokenPipeError, ConnectionResetError):
+        except (BrokenPipeError, ConnectionResetError, TimeoutError):
             self.close_connection = True
         except Exception:
             traceback.print_exc()

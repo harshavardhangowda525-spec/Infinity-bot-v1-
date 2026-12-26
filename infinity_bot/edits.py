@@ -106,6 +106,19 @@ def movement(line, before, moves):
     return "\n".join(r for r in right if r not in before)
 
 
+STRAYS = re.compile(r"h1\{font-size|h2|section|footer|\.(?!h)[a-z]|</style")  # what may only come after the opening scene
+
+
+def back_on_track(line, before):
+    """A long message can make Infi skip the styles of the headline and the opening scene, which every homepage needs.
+    Gives back the few letters that line starts with, for Infi to write the rest, or ""."""
+    if "\nh1,h2,h3{" in before and "\nh1{font-size" not in before and "\nnav{" not in before and re.match("h2", line):
+        return "h1{font-size:"
+    if "\nnav b{" in before and ".hero" not in before and STRAYS.match(line):
+        return ".hero{" if "\nh1" in before.split("\nnav b{")[1] else "h1 em{"
+    return ""
+
+
 def finish_main(code):
     """The same for another page, of which only <main> is written."""
     start = code.find("<main>")

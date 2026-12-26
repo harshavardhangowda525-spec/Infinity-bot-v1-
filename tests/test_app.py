@@ -2,6 +2,7 @@
 import json
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -54,6 +55,19 @@ class AppTests(unittest.TestCase):
         self.server.server_close()
         self.app.store.db.close()
         self.folder.cleanup()
+
+    def test_a_page_that_stops_listening_frees_infi(self):
+        def endless(*args, **options):
+            while True:
+                yield "text", "word " * 20_000
+        self.app.bot.stream = endless
+        body = json.dumps({"text": "hello"}).encode()
+        with patch.object(self.server.RequestHandlerClass, "timeout", 0.5), socket.create_connection(("127.0.0.1", self.port)) as line:
+            line.sendall(b"POST /api/talk HTTP/1.1\r\nHost: 127.0.0.1:%d\r\nContent-Type: application/json\r\nContent-Length: %d\r\n\r\n%s" % (self.port, len(body), body))
+            line.recv(100)  # it started, and now nobody reads on
+            self.assertFalse(self.app.talking.acquire(blocking=False))
+            self.assertTrue(self.app.talking.acquire(timeout=8))
+            self.app.talking.release()
 
     def commands(self, lessons, out):
         test = [sys.executable, "-c", WRITE_SCORES, str(out / "scores.json"), self.quality]

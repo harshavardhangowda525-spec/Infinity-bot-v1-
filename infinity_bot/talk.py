@@ -7,7 +7,7 @@ import time
 from data.drawings import ART, MOVES
 
 from . import names, plan, web
-from .edits import MOVING, apply, finish, finish_main, movement, readable, true_colour
+from .edits import MOVING, apply, back_on_track, finish, finish_main, movement, readable, true_colour
 from .tools import named, run_tool
 
 TOOL_TAG = "<tool_call>"
@@ -157,6 +157,12 @@ class Talker:
                     if again:
                         break
                     continue
+                put = back_on_track(line + piece, text)
+                if put:
+                    line, again, piece = "", True, put
+                    text += piece
+                    yield piece
+                    break
                 *rows, line = (line + piece).split("\n")
                 for row in rows:
                     right = readable(true_colour(row, text), text)

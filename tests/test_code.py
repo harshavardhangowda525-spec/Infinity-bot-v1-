@@ -145,6 +145,22 @@ class LongTests(unittest.TestCase):
             self.assertEqual(events[-1], ("code", top + rest), size)
             self.assertEqual("".join(x for k, x in events if k == "text"), top + rest)
 
+    def test_a_homepage_keeps_its_opening_scene(self):
+        head = OPENING + "A</title>\n<style>\nnav b{font:400 28px/1 Gloock}\n"
+        good, end = "h1 em{color:var(--hot)}\n.hero{padding:4vh}\n.list{x:y}\n", "</style>\n<body>\n<main>\n<h1>Hi</h1>\n</main>\n</body>\n</html>"
+
+        class Model(Talker):
+            def _pieces(self, *args, **options):
+                begun = args[6]
+                strayed = head + "h1{font-size:9px}\nh2{a:b}\n" + end
+                whole = head + good + end
+                text = whole[len(begun):] if whole.startswith(begun) and len(begun) > len(head) else strayed[len(begun):]
+                yield from re.findall(rf".{{1,{size}}}", text, re.S)
+        for size in (1, 3, 7, 12):
+            events = list(Model().write("A shop"))
+            self.assertEqual(events[-1], ("code", head + good + end), size)
+            self.assertEqual("".join(x for k, x in events if k == "text"), head + good + end)
+
     def test_long_messages(self):
         from data.long_briefs import lessons as long_lessons
         some = long_lessons(40, seed=3)
