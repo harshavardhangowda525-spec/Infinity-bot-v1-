@@ -189,7 +189,7 @@ function settle(mine) { const was = site; site = mine; changed(); site = was; }
 function missing(mine) {
   const words = { phone: "phone number", email: "email", address: "address", hours: "opening hours" }, all = [mine.code, ...Object.values(mine.mains || {})].join("");
   const list = Written.gaps(Written.fill(all, mine.details)).map((k) => words[k]);
-  return list.length ? `The dashed boxes are things only you know. Tell me your ${list.join(", ").replace(/, ([^,]*)$/, " and $1")} and I'll put them in.` : "Everything you told me is in place.";
+  return list.length ? `The dashed boxes are things only you know. Tell me your ${list.join(", ").replace(/, ([^,]*)$/, " and $1")} and I'll put them in.` : "Your contact details are in place.";
 }
 /** Writes the pages the homepage links to, one after the other. */
 async function writePages(mine) {
@@ -206,7 +206,7 @@ async function writePages(mine) {
 const look = (p) => { const [mode, feeling, colour] = p.look.split(" "); return `${mode} and ${feeling}, in ${colour}, opening with ${SCENE_NAMES[p.scene]?.toLowerCase() || "moving words"}`; };
 function gaps(p) {
   const d = site.details, missing = [p.name === "none" && "name", !d.phone && !d.email && "phone or email", !d.address && "address", !d.hours && "opening hours"].filter(Boolean);
-  return missing.length ? `The dashed boxes are things only you know. Tell me your ${missing.join(", ").replace(/, ([^,]*)$/, " and $1")} and I'll fill them in.` : "Everything you told me is in place.";
+  return missing.length ? `The dashed boxes are things only you know. Tell me your ${missing.join(", ").replace(/, ([^,]*)$/, " and $1")} and I'll fill them in.` : "Your contact details are in place.";
 }
 function approve(mine = site) {
   if (mine.code) { if (!busy) writePages(mine); return; }
