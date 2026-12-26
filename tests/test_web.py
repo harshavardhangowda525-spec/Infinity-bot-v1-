@@ -95,6 +95,27 @@ class WebTests(unittest.TestCase):
                 self.assertIsNone(web.search("mayor of loha"))
         self.assertEqual(len(asked), 2)  # one for the search, one for the pages
 
+    def test_never_settles_for_a_look_alike(self):
+        names = [("2026 Indian Premier League", "2026 Indian Premier League"), ("2026 Mumbai Indians season", "2026 Mumbai Indians season")]
+        page = lambda title: (title, [], ["Mumbai Indians won the 2026 league match by 12 runs."], "https://en.wikipedia.org/wiki/X")
+
+        def busy(title):
+            if "League" in title:
+                raise requests.ConnectionError
+            return page(title)
+        with patch("infinity_bot.web._names", return_value=names), patch("infinity_bot.web.PAUSE", 0):
+            with patch("infinity_bot.web._article", busy):
+                self.assertIsNone(web.wikipedia("who won 2026 indian premier league"))
+            tries = []
+
+            def once(title):
+                tries.append(title)
+                if len(tries) == 1:
+                    raise requests.ConnectionError
+                return page(title)
+            with patch("infinity_bot.web._article", once):
+                self.assertEqual(web.wikipedia("who won 2026 indian premier league")["title"], "2026 Indian Premier League")
+
     def test_a_fact_it_cannot_find_is_answered_as_usual(self):
         def broken(*args, **options):
             raise requests.ConnectionError

@@ -40,6 +40,7 @@ ROLES = set("current currently latest recent now president prime minister chief 
 SOUNDS = re.compile(r"\s*\((?=[^()]*(?:[ˈːəɪʊʌɑɒɔɛæŋʃʒθð]|pronunciation|[A-Z]{2,}-))[^()]*(?:\([^()]*\)[^()]*)*\)")  # how a name is said
 FACT = re.compile(r"^(?:(?:hey|hi|ok|infi|please|and|so)\b[\s,]*)*(?:(?:which|who|whose|when|where) .{6,}|what(?:'s| is| was| are| were| does| do| did| colou?r| kind| type| animal| country| city| year) .{4,}|how (?:tall|high|long|big|old|far|deep|many|heavy|fast|large) .{6,}|.{0,3}tell me about .{3,})", re.I)
 SUMS = re.compile(r"\d\s*[-+*/x×÷%^]|\b(times|plus|minus|divided|percent|squared?|convert|average|interest|fahrenheit|celsius|sum|total|bill|km|miles|kg|pounds)\b|\b(yesterday|last night|last weekend|this|that|it|its|he|she|his|her|they|their|there|those|these|clock|matter|trading|infi|infinity|website)\b", re.I)
+PAUSE = 1.5  # seconds before a busy page is tried again
 KEEP = 900  # characters the model gets to read
 
 
@@ -181,11 +182,21 @@ def wikipedia(query):
         near = Library().find(query)
         names = [(n, n) for n in asked[-1:] + asked[1:2] + ([near["title"]] if near else [])]
     names = list({title: (name, title) for name, title in sorted(names, key=fit)}.values())[::-1]  # each once, best first
-    best, read = None, 0
+    best, read, missed = None, 0, None
     for name, title in names[:3]:
+        if missed is not None and fit((name, title)) < missed - 1:
+            break  # the right page couldn't be opened: one that only looks like it would give a wrong answer
         try:
-            title, facts, parts, url = _article(title)
+            try:
+                title, facts, parts, url = _article(title)
+            except requests.RequestException:  # busy: once more after a moment
+                wait = max(_rest.values(), default=0) - time.time()
+                if wait > 4:  # it asked for a longer rest: respect that
+                    raise
+                time.sleep(max(wait, PAUSE))
+                title, facts, parts, url = _article(title)
         except (requests.RequestException, ValueError):
+            missed = fit((name, title)) if missed is None else missed
             continue
         text = choose(query, title, facts, parts)
         if set(re.findall(r"\b20\d\d\b", query)) - set(re.findall(r"20\d\d", title + text)):
