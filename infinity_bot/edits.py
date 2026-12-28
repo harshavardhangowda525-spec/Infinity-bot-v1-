@@ -42,6 +42,34 @@ def apply(old, change):
     return "\n".join(rows) if groups else None
 
 
+ADDING = re.compile(r"\breview\b|\bsaid\b|\balso (?:offer|do|sell|have)\b|\b(?:section|part)\b", re.I)
+NOT_ADDING = re.compile(r"\b(?:remove|delete|take|get rid|replace|change|instead|swap|rename|drop|hide|don't|do not|should|without|no)\b", re.I)
+
+
+def only_add(ask, change):
+    """When something is to be added, what is already there stays: puts back a line the change would write over with something else."""
+    asked = QUOTED.sub("", ask)
+    if not ADDING.search(asked) or NOT_ADDING.search(asked):
+        return change
+    words = lambda row: set(re.findall(r"\w+", re.sub(r"<[^>]*>", " ", row[2:]).lower()))
+    out, gone = [], []
+    rows = change.split("\n")
+    for i, row in enumerate(rows):
+        out.append(row)
+        if row[:2] == "- ":
+            gone.append(row)
+        if gone and row[:2] == "- " and rows[i + 1:i + 2] and rows[i + 1][:2] == "+ ":
+            come = []
+            for new in rows[i + 1:]:
+                if new[:2] != "+ ":
+                    break
+                come.append(words(new))
+            out += ["+ " + old[2:] for old in gone if words(old) and all(len(words(old) & new) < len(words(old)) / 2 for new in come)]
+        if row[:2] != "- ":
+            gone = []
+    return "\n".join(out)
+
+
 PARTS = r"headlines?|title|names?|buttons?|drawing|picture|illustration|text|colou?rs?|background|menu|phone|number|address|email|heading|big text|line|font|page|site|website|logo|footer|section|review|price"
 ORDER = re.compile(r"(?:(?:please|also|then|and|can you|could you) )*(?:"
                    r"(?:make|change|use|add|put|remove|delete|take|get rid|rename|replace|turn|go|set|switch|swap|increase|reduce|shrink|stop|show|write|move|hide|drop)\b"

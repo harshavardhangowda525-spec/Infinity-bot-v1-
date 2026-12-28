@@ -7,7 +7,7 @@ from data import changes
 from data.coding import a_change, homepage, inner, lessons
 from data.trades import HELD_OUT, KINDS
 from data.websites import a_brief
-from infinity_bot.edits import apply, changed_lines, finish, finish_main, one_by_one, titles
+from infinity_bot.edits import apply, changed_lines, finish, finish_main, one_by_one, only_add, titles
 from infinity_bot.talk import OPENING, Talker
 
 
@@ -214,6 +214,20 @@ class LongTests(unittest.TestCase):
         text, bot.asked = "".join(v for k, v in events if k == "text"), []
         for cut in range(0, len(text), 7):  # stopped anywhere, it carries on to the same page
             self.assertEqual(list(bot.write("brief", code, change=ask, begun=text[:cut]))[-1], ("code", new), cut)
+
+    def test_adding_leaves_what_is_there(self):
+        from data.changes import a_request
+        old, new = "<div><p>Lakshmi from Domlur</p><span>Nobody made me feel bad about it.</span></div>", "<div><p>Priya</p><span>The kindest dentist.</span></div>"
+        change = f"- {old}\n+ {new}"
+        self.assertEqual(only_add('add a review from Priya: "The kindest dentist."', change), f"- {old}\n+ {old}\n+ {new}")
+        for ask in ('replace the review with one from Priya: "The kindest dentist."', "change the headline", "remove the review section"):
+            self.assertEqual(only_add(ask, change), change)
+        for seed in range(150):  # the right answers in the lessons stay as they are
+            rng = random.Random(seed)
+            plan, code = homepage(a_brief(rng, list(KINDS))[1], seed)
+            ask, want = a_request(rng, plan, code, 1)
+            right = changed_lines(code, want)
+            self.assertEqual(apply(code, only_add(ask, right)), want, ask)
 
     def test_long_messages(self):
         from data.long_briefs import lessons as long_lessons

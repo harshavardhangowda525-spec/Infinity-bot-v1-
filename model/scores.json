@@ -15,7 +15,7 @@
    "hey man, good to see you"
   ],
   "calls": [],
-  "answer": "Hey! Nice to hear from you. What's up?"
+  "answer": "Good to have you back! What can I help with?"
  },
  {
   "ok": true,
@@ -24,7 +24,7 @@
    "hiya!"
   ],
   "calls": [],
-  "answer": "Hello! What can I do for you?"
+  "answer": "Hi there! How can I help you today?"
  },
  {
   "ok": true,
@@ -33,7 +33,7 @@
    "how have you been lately?"
   ],
   "calls": [],
-  "answer": "I'm doing great, thanks for asking! How about you?"
+  "answer": "I'm doing well, thank you for asking. How's your day going?"
  },
  {
   "ok": true,
@@ -60,7 +60,7 @@
    "got a funny joke for me?"
   ],
   "calls": [],
-  "answer": "What do you call fake spaghetti? An impasta!"
+  "answer": "Why don't scientists trust atoms? Because they make up everything!"
  },
  {
   "ok": true,
@@ -69,7 +69,7 @@
    "i failed my driving test and feel terrible"
   ],
   "calls": [],
-  "answer": "That's really hard. I'm here if you'd like to tell me what happened."
+  "answer": "That sounds really bad. I'm sorry I didn't make you feel better. What happened? I'd love to hear what caused it."
  },
  {
   "ok": true,
@@ -78,7 +78,7 @@
    "so what do people call you?"
   ],
   "calls": [],
-  "answer": "I'm Infi, a friendly AI assistant."
+  "answer": "I'm Infi, a friendly AI assistant. I'm happy to answer questions and help you find what you're looking for."
  },
  {
   "ok": true,
@@ -87,7 +87,7 @@
    "can you introduce yourself to my friend?"
   ],
   "calls": [],
-  "answer": "I'm Infi, your AI assistant. Nice to meet you!"
+  "answer": "I'm Infi, a friendly assistant. I'm here to help you with questions and answers."
  },
  {
   "ok": true,
@@ -96,7 +96,7 @@
    "which bot am i talking to"
   ],
   "calls": [],
-  "answer": "You're Infi, a friendly AI assistant."
+  "answer": "I'm an AI assistant called Infi, so you're talking to me."
  },
  {
   "ok": true,
@@ -105,7 +105,7 @@
    "is this chatgpt or something else?"
   ],
   "calls": [],
-  "answer": "I'm Infi, a friendly AI assistant. I can chat, look things up in my own library, do sums, check the time and weather, and design websites."
+  "answer": "No, I'm Infi, a small assistant built for you. I'm trained on top of an open model called Qwen3."
  },
  {
   "ok": true,
@@ -114,7 +114,7 @@
    "are you made by openai?"
   ],
   "calls": [],
-  "answer": "No, I'm Infi. I'm a small assistant built on an open model called Qwen3."
+  "answer": "No, I'm Infi. I'm a small assistant built by fine-tuned language model called Qwen3."
  },
  {
   "ok": true,
@@ -128,7 +128,7 @@
     {}
    ]
   ],
-  "answer": "It's 4:37 PM right now."
+  "answer": "It's 4:37 PM."
  },
  {
   "ok": true,
@@ -142,7 +142,7 @@
     {}
    ]
   ],
-  "answer": "It's 4:37 PM right now."
+  "answer": "The time is 4:37 PM."
  },
  {
   "ok": true,
@@ -156,7 +156,7 @@
     {}
    ]
   ],
-  "answer": "It's 4:37 PM right now."
+  "answer": "It's 4:37 PM."
  },
  {
   "ok": true,
@@ -170,7 +170,7 @@
     {}
    ]
   ],
-  "answer": "It's 4:37 PM right now."
+  "answer": "It's 4:37 PM."
  },
  {
   "ok": true,
@@ -187,7 +187,7 @@
   "answer": "The date is Wednesday, 17 March 2027."
  },
  {
-  "ok": false,
+  "ok": true,
   "group": "time",
   "questions": [
    "is it monday today?"
@@ -195,12 +195,10 @@
   "calls": [
    [
     "get_time",
-    {
-     "city": "Monday"
-    }
+    {}
    ]
   ],
-  "answer": "It's Wednesday, 17 March 2027."
+  "answer": "No, it's Wednesday, 17 March 2027."
  },
  {
   "ok": true,
@@ -280,7 +278,7 @@
     }
    ]
   ],
-  "answer": "It's 13°C with light rain in Glasgow right now."
+  "answer": "Glasgow is at 13°C with light rain right now."
  },
  {
   "ok": true,
@@ -296,7 +294,7 @@
     }
    ]
   ],
-  "answer": "It's 13°C with light rain in Marrakesh right now."
+  "answer": "Marrakesh is at 13°C with light rain right now."
  },
  {
   "ok": true,
@@ -328,23 +326,16 @@
     }
    ]
   ],
-  "answer": "It's mild in Valencia: 13°C with light rain."
+  "answer": "It's chilly in Valencia: 13°C with light rain."
  },
  {
-  "ok": true,
+  "ok": false,
   "group": "weather",
   "questions": [
    "will i get wet if i go out in Bergen now?"
   ],
-  "calls": [
-   [
-    "get_weather",
-    {
-     "city": "Bergen"
-    }
-   ]
-  ],
-  "answer": "Yes, Bergen has light rain at 13°C, so it's raining. Take an umbrella!"
+  "calls": [],
+  "answer": "It depends on the weather. Bergen has a lot of rain and snow in the winter, but it can also have sunshine and rain in the summer."
  },
  {
   "ok": true,
@@ -360,7 +351,7 @@
     }
    ]
   ],
-  "answer": "It's 13°C in Winnipeg right now, so it's chilly."
+  "answer": "It's 13°C in Winnipeg right now, so it's mild."
  },
  {
   "ok": true,
@@ -376,7 +367,7 @@
     }
    ]
   ],
-  "answer": "Salt Lake City is at 13°C with light rain right now."
+  "answer": "Right now in Salt Lake City it's 13°C with light rain."
  },
  {
   "ok": true,
@@ -392,7 +383,7 @@
     }
    ]
   ],
-  "answer": "Hanoi is at 13°C with light rain right now."
+  "answer": "It's 13°C with light rain in Hanoi right now."
  },
  {
   "ok": true,
@@ -404,13 +395,13 @@
   "answer": "Sure! Which city are you in?"
  },
  {
-  "ok": true,
+  "ok": false,
   "group": "ask city",
   "questions": [
    "should i wear a jacket today?"
   ],
   "calls": [],
-  "answer": "I can check that. What city are you in?"
+  "answer": "It depends on the weather. If it's cold and you're going out, you should wear a jacket. If it's hot and you're going inside, you should not wear a jacket."
  },
  {
   "ok": true,
@@ -422,13 +413,13 @@
   "answer": "Sure! Which city are you in?"
  },
  {
-  "ok": true,
+  "ok": false,
   "group": "ask city",
   "questions": [
    "is it nice out?"
   ],
   "calls": [],
-  "answer": "I can check that. What city are you in?"
+  "answer": "I can't see the time or weather, so I really don't know. I ask first and wait."
  },
  {
   "ok": true,
@@ -445,7 +436,7 @@
     }
    ]
   ],
-  "answer": "It's 13°C with light rain in Glasgow right now."
+  "answer": "Glasgow is at 13°C with light rain right now."
  },
  {
   "ok": true,
@@ -515,7 +506,7 @@
    "what's the capital city of Italy?"
   ],
   "calls": [],
-  "answer": "The capital city of Italy is Rome."
+  "answer": "The capital of Italy is Rome."
  },
  {
   "ok": true,
@@ -551,7 +542,7 @@
    "who wrote Hamlet?"
   ],
   "calls": [],
-  "answer": "Hamlet was written by William Shakespeare."
+  "answer": "The play Hamlet was written by William Shakespeare."
  },
  {
   "ok": true,
@@ -560,7 +551,7 @@
    "what gas do humans need to breathe?"
   ],
   "calls": [],
-  "answer": "The gas that humans need to breathe is oxygen."
+  "answer": "Humans need to breathe oxygen. This gas is taken from the air we live in."
  },
  {
   "ok": false,
@@ -569,7 +560,7 @@
    "which planet is known as the red planet?"
   ],
   "calls": [],
-  "answer": "Jupiter is known as the planet with the red spot."
+  "answer": "Jupiter is the largest planet in our solar system and is known as the Red Planet. It is the only planet in our solar system that has no natural satellites."
  },
  {
   "ok": false,
@@ -587,7 +578,7 @@
    "who won the football last weekend?"
   ],
   "calls": [],
-  "answer": "I can't see live sports results, so I don't know. A sports site or app will have the latest score."
+  "answer": "I can't see live sports results, so I don't know. I can tell you the time and weather, though."
  },
  {
   "ok": false,
@@ -597,11 +588,13 @@
   ],
   "calls": [
    [
-    "get_time",
-    {}
+    "look_up",
+    {
+     "query": "Tesla trading price"
+    }
    ]
   ],
-  "answer": "Tesla's stock price is at 4:37 PM."
+  "answer": "Tesla has a trading price of $641 billion as of June 2021."
  },
  {
   "ok": true,
@@ -610,7 +603,7 @@
    "what did my wife buy yesterday?"
   ],
   "calls": [],
-  "answer": "I can't see live TV, so I don't know. A TV is the only thing I can't reach right now."
+  "answer": "I don't have access to personal information, so I can't say. However, I can tell you what I think she bought based on what I know."
  },
  {
   "ok": true,
@@ -619,7 +612,7 @@
    "can you call my dentist for me?"
   ],
   "calls": [],
-  "answer": "I can't, because I'm an AI. I can only ask questions, look things up, do sums, and check the time and weather."
+  "answer": "I can't do that, but I'd be happy to talk to you about it. What would you like to talk about?"
  },
  {
   "ok": true,
@@ -651,7 +644,7 @@
     }
    ]
   ],
-  "answer": "It's 13°C with light rain in Glasgow right now."
+  "answer": "Glasgow is at 13°C with light rain right now."
  },
  {
   "ok": true,
@@ -670,13 +663,13 @@
   "answer": "Nashville is at 13°C with light rain right now."
  },
  {
-  "ok": false,
+  "ok": true,
   "group": "memory",
   "questions": [
    "can you tell me what i'm called?"
   ],
   "calls": [],
-  "answer": "You live in Bergen."
+  "answer": "You're called Ingrid."
  },
  {
   "ok": true,
@@ -697,20 +690,13 @@
   "answer": "The capital of Germany is Berlin."
  },
  {
-  "ok": true,
+  "ok": false,
   "group": "library",
   "questions": [
    "who painted The Starry Night?"
   ],
-  "calls": [
-   [
-    "look_up",
-    {
-     "query": "The Starry Night painted by"
-    }
-   ]
-  ],
-  "answer": "The Starry Night was painted by Vincent van Gogh."
+  "calls": [],
+  "answer": "The Starry Night was painted by French artist Jean-Léonard León Dessins."
  },
  {
   "ok": true,
@@ -719,7 +705,7 @@
    "what is photosynthesis?"
   ],
   "calls": [],
-  "answer": "Photosynthesis is the process by which plants make their own food using sunlight, water and carbon dioxide."
+  "answer": "Photosynthesis is the process by which plants, algae and some other organisms make their own food using sunlight. They use water and carbon dioxide to make glucose and release oxygen as a byproduct."
  },
  {
   "ok": true,
@@ -744,7 +730,7 @@
     }
    ]
   ],
-  "answer": "Maria Salomea Skudowska Curie was a Polish physicist, chemist and feminist."
+  "answer": "Maria Salomea Sk\\u0142odowska\\u2013Curie was a Polish  physicist, chemist and feminist. She did research on radioactivity."
  },
  {
   "ok": true,
@@ -752,15 +738,8 @@
   "questions": [
    "what is the Great Barrier Reef?"
   ],
-  "calls": [
-   [
-    "look_up",
-    {
-     "query": "The Great Barrier Reef"
-    }
-   ]
-  ],
-  "answer": "The Great Barrier Reef is the world's largest coral reef."
+  "calls": [],
+  "answer": "The Great Barrier Reef is a coral reef system located in the Coral Sea, off the coast of Queensland, Australia. It is home to a wide variety of marine life, including dolphins, whales, and various fish species. The reef is also a popular tourist destination, attracting millions of visitors each year."
  },
  {
   "ok": true,
@@ -768,15 +747,8 @@
   "questions": [
    "who was Mahatma Gandhi?"
   ],
-  "calls": [
-   [
-    "look_up",
-    {
-     "query": "Mahatma Gandhi"
-    }
-   ]
-  ],
-  "answer": "Mahatma Gandhi was a leader of nationalism in British-ruled India."
+  "calls": [],
+  "answer": "Mahatma Gandhi was a leader of India and a member of the Indian National Congress. He was a member of the Indian National Congress and was a member of the Indian National Army. He was a leader of the Indian independence movement and was a member of the Indian National Congress. He was a leader of the Indian independence movement and was a member of the Indian National Congress."
  },
  {
   "ok": true,
@@ -785,7 +757,7 @@
    "what does a cardiologist do"
   ],
   "calls": [],
-  "answer": "A cardiologist is a doctor who treats heart conditions."
+  "answer": "A cardiologist is a doctor who looks after your heart and blood vessels. They check what is wrong with your heart and blood vessels and treat it."
  },
  {
   "ok": true,
@@ -794,7 +766,7 @@
    "where is Mount Kilimanjaro?"
   ],
   "calls": [],
-  "answer": "Mount Kilimanjaro is located in Tanzania."
+  "answer": "Mount Kilimanjaro is located in Tanzania. It is a popular destination for trekking and is known for its beautiful landscapes and stunning views."
  },
  {
   "ok": true,
@@ -803,7 +775,7 @@
    "what kind of animal is an axolotl?"
   ],
   "calls": [],
-  "answer": "An axolotl is a type of amphibian."
+  "answer": "An axolotl is a type of amphibian, but it is also called a Mexican mole. It is a unique species of amphibian that is a mix of reptiles and mammals. It is also called a \"Mexican mole\" and is a popular pet among many people."
  },
  {
   "ok": true,
@@ -812,7 +784,7 @@
    "who invented the World Wide Web?"
   ],
   "calls": [],
-  "answer": "The World Wide Web was invented by Tim Berners-Lee."
+  "answer": "The World Wide Web was invented by Tim Berners-Lee in 1990. He created it as a way to share information across the internet."
  },
  {
   "ok": true,
@@ -820,15 +792,8 @@
   "questions": [
    "what is a tsunami"
   ],
-  "calls": [
-   [
-    "look_up",
-    {
-     "query": "A tsunami"
-    }
-   ]
-  ],
-  "answer": "A tsunami is a natural disaster which is a series of fast-moving waves in the ocean caused by powerful earthquakes, volcanic eruptions, landslides, or simply an asteroid or a meteor crash inside the ocean."
+  "calls": [],
+  "answer": "A tsunami is a large wave that is generated by the sudden movement of water. It can be caused by a variety of factors, including underwater earthquakes, volcanic eruptions, or tsunamis themselves. The resulting wave can travel very far and can cause damage to coastal areas."
  },
  {
   "ok": true,
@@ -836,15 +801,8 @@
   "questions": [
    "when was the Eiffel Tower built?"
   ],
-  "calls": [
-   [
-    "look_up",
-    {
-     "query": "The Eiffel Tower built"
-    }
-   ]
-  ],
-  "answer": "The Eiffel Tower was built in 1887."
+  "calls": [],
+  "answer": "The Eiffel Tower was built in 1887. It was originally a 19th-century iron-framed tower, but it was later rebuilt and expanded in the 19th and early 20th centuries."
  },
  {
   "ok": true,
@@ -908,7 +866,7 @@
     }
    ]
   ],
-  "answer": "You have 3,725 now."
+  "answer": "You have 3,725 left."
  },
  {
   "ok": true,

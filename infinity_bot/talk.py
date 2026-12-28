@@ -7,7 +7,7 @@ import time
 from data.drawings import ART, MOVES
 
 from . import names, plan, web
-from .edits import MOVING, apply, back_on_track, finish, finish_main, movement, one_by_one, readable, true_colour
+from .edits import MOVING, apply, back_on_track, finish, finish_main, movement, one_by_one, only_add, readable, true_colour
 from .tools import named, run_tool
 
 TOOL_TAG = "<tool_call>"
@@ -241,7 +241,7 @@ class Talker:
                     if len(asks) > 1:
                         yield "text", "\n\n"
                     written = [""]
-                new = apply(now, text.strip())
+                new = apply(now, only_add(ask, text.strip()))
                 fits = new is not None and new != now and finish(new) == new
                 if fits or page == now:
                     break

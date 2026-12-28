@@ -1,6 +1,6 @@
 # Infinity
 
-My own AI app, with my own AI model, **Infi 2**. It chats, looks things up in its own offline library, works out sums,
+My own AI app, with my own AI model, **Infi 4**. It chats, looks things up in its own offline library, works out sums,
 tells the time, checks the weather, listens to your voice, and remembers what you tell it to. On the **Code** page it
 designs and builds whole websites, and finds common faults in a website's GitHub repository.
 
@@ -78,22 +78,26 @@ python train.py --lessons infi-corrections.json --out runs/next
 Score on 76 test questions that are not in the training data, using the shrunken online copy
 (`python evaluate.py --small infi.gguf --sites`):
 
-| Skill | Before training | Infi 1.2 | Infi 2 |
-|---|---|---|---|
-| Small talk | 5/8 | 6/8 | 8/8 |
-| Knows who it is | 4/5 | 5/5 | 5/5 |
-| Time and date | 3/10 | 8/10 | 9/10 |
-| Weather in a city | 5/8 | 7/8 | 8/8 |
-| Asks for a missing city | 4/4 | 3/4 | 4/4 |
-| Follow-up messages | 2/5 | 5/5 | 5/5 |
-| Basic facts | 7/8 | 6/8 | 6/8 |
-| Admits what it can't know | 4/4 | 4/4 | 3/4 |
-| Uses its memory | 2/6 | 6/6 | 5/6 |
-| Looks things up | 7/12 | 12/12 | 12/12 |
-| Sums | 6/6 | 4/6 | 6/6 |
-| **Total** | **49/76** | **66/76** | **71/76** |
+| Skill | Before training | Infi 1.2 | Infi 2 | Infi 4 |
+|---|---|---|---|---|
+| Small talk | 5/8 | 6/8 | 8/8 | 8/8 |
+| Knows who it is | 4/5 | 5/5 | 5/5 | 5/5 |
+| Time and date | 3/10 | 8/10 | 9/10 | 10/10 |
+| Weather in a city | 5/8 | 7/8 | 8/8 | 7/8 |
+| Asks for a missing city | 4/4 | 3/4 | 4/4 | 2/4 |
+| Follow-up messages | 2/5 | 5/5 | 5/5 | 5/5 |
+| Basic facts | 7/8 | 6/8 | 6/8 | 6/8 |
+| Admits what it can't know | 4/4 | 4/4 | 3/4 | 3/4 |
+| Uses its memory | 2/6 | 6/6 | 5/6 | 6/6 |
+| Looks things up | 7/12 | 12/12 | 12/12 | 11/12 |
+| Sums | 6/6 | 4/6 | 6/6 | 6/6 |
+| **Total** | **49/76** | **66/76** | **71/76** | **69/76** |
 
-On 24 made-up website requests, all 24 plans were complete with the right name, place and size, and 23 had the right feeling.
+Infi 4 writes website code itself. In 40 made-up messages asking for one, two or three changes to a page, it made every change exactly in
+36 (Infi 3: 15). It answered 54 of 60 other everyday questions well (Infi 3: 38), and drew the right thing for 7 of 10 businesses (Infi 3: 7).
+It still gets some facts wrong, so check what matters.
+
+Infi 2 made plans instead of code. On 24 made-up website requests, all 24 plans were complete with the right name, place and size, and 23 had the right feeling.
 All 21 changes it was asked for changed the right part. This doesn't measure how good the words are: some lines read oddly, so check
 them before you publish.
 
@@ -110,6 +114,9 @@ The library is [Simple English Wikipedia](https://simple.wikipedia.org) from Nov
 [Whisper](https://github.com/ggml-org/whisper.cpp) (MIT licence), also on the same machine; recordings are not saved.
 Weather comes from [Open-Meteo](https://open-meteo.com), with [wttr.in](https://wttr.in) as a backup.
 City names you ask about are sent to those services. When you run the app yourself, everything else stays on your computer.
+
+Some training conversations come from [Dolly 15k](https://huggingface.co/datasets/databricks/databricks-dolly-15k) (Databricks,
+[CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)) and [OASST2](https://huggingface.co/datasets/OpenAssistant/oasst2) (Apache 2.0), filtered and shortened.
 
 ## Teach it something new
 
