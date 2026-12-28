@@ -167,6 +167,7 @@ async function write(mine, body, name) {
         if (event.type === "say" && afresh) { afresh = false; again = !again; live.text = shown = ""; break; }  // it got lost: once more from the start, the other way
         if (event.type === "error" || event.type === "say") throw new Error(event.text);
         if (event.type === "code") result = event.text;
+        if (event.type === "missed") mine.missed = event.text.split("\n");
         if (event.type === "text") live.text += event.text;
       }
       if (site !== mine || view !== "site") continue;
@@ -232,9 +233,10 @@ async function tell(text) {
   const mine = site;
   if (mine.code) {
     try {
+      delete mine.missed;
       const got = await write(mine, { brief: mine.brief, code: mine.code, change: text }, "index.html"), n = got.split("\n").filter((l) => !mine.code.split("\n").includes(l)).length;
       const was = site; site = mine; remember(); mine.code = got; site = was;
-      mine.chat.push({ role: "infi", text: `Changed. I rewrote ${n === 1 ? "one line" : n + " lines"} of the code.`, ask: mine.stage === "design" }); settle(mine);
+      mine.chat.push({ role: "infi", text: `Changed. I rewrote ${n === 1 ? "one line" : n + " lines"} of the code.${mine.missed ? ` I couldn't do this part: ${mine.missed.map((m) => `“${m}”`).join(", ")}. Try saying it another way.` : ""}`, ask: mine.stage === "design" }); settle(mine);
     } catch (e) { mine.chat.push({ role: "infi", text: e.name === "AbortError" ? "Stopped. Nothing changed." : e.message, ask: mine.stage === "design" }); keep(); }
     draw(); if (site === mine) paint(true); return;
   }

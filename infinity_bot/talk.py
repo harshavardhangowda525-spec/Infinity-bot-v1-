@@ -7,7 +7,7 @@ import time
 from data.drawings import ART, MOVES
 
 from . import names, plan, web
-from .edits import MOVING, apply, back_on_track, finish, finish_main, movement, readable, true_colour
+from .edits import MOVING, apply, back_on_track, finish, finish_main, movement, one_by_one, readable, true_colour
 from .tools import named, run_tool
 
 TOOL_TAG = "<tool_call>"
@@ -202,8 +202,11 @@ class Talker:
         `until` is the time to stop for now, with ("more", ""): the next call carries on from `begun`, the text so far."""
         messages, stop = [{"role": "user", "content": brief}], stop or threading.Event()
         if code:
-            messages += [{"role": "assistant", "content": code}, {"role": "user", "content": f"Write the {page} page." if page else change}]
-        if not begun and not change:  # a page always starts like this; without it Infi may start with notes
+            messages += [{"role": "assistant", "content": code}, {"role": "user", "content": f"Write the {page} page."}]
+        if code and not page:
+            yield from self._changes(brief, code, change, sample, stop, begun, until)
+            return
+        if not begun:  # a page always starts like this; without it Infi may start with notes
             begun = "<main>\n<style>\n" if code else OPENING
             yield "text", begun
         text = begun
@@ -213,15 +216,45 @@ class Talker:
             if piece and until and time.monotonic() > until:
                 yield "more", ""
                 return
-        if not code or page:
-            done = finish_main(text) if page else finish(text)
-            yield ("code", done) if done else ("say", "I lost my way in that code. Please try again.")
-            return
-        new = apply(code, text.strip())
-        if new is None or new == code or finish(new) != new:
+        done = finish_main(text) if page else finish(text)
+        yield ("code", done) if done else ("say", "I lost my way in that code. Please try again.")
+
+    def _changes(self, brief, code, change, sample, stop, begun, until):
+        """Makes the changes in a message one at a time. An empty row in the text so far ends each one."""
+        written, now, missed, asks = begun.split("\n\n"), code, [], one_by_one(change)
+        for ask in asks:
+            for page in (code, None):  # first with the page as it was, which is already read; if that no longer fits, with the page as it is now
+                page = page or now
+                if len(written) > 1:
+                    text = written.pop(0)
+                else:
+                    text = written[0]
+                    said = [{"role": "user", "content": brief}, {"role": "assistant", "content": page}, {"role": "user", "content": ask}]
+                    for piece in self._pieces(said, "", sample, stop, 700, True, text):
+                        text += piece
+                        yield "text", piece
+                        if piece and until and time.monotonic() > until:
+                            yield "more", ""
+                            return
+                    if stop.is_set():
+                        return
+                    if len(asks) > 1:
+                        yield "text", "\n\n"
+                    written = [""]
+                new = apply(now, text.strip())
+                fits = new is not None and new != now and finish(new) == new
+                if fits or page == now:
+                    break
+            if fits:
+                now = new
+            else:
+                missed.append(ask)
+        if now == code:
             yield "say", "I couldn't tell what to change. Try naming the part, like the headline, the colour or the button."
-        else:
-            yield "code", new
+            return
+        if missed:
+            yield "missed", "\n".join(missed)
+        yield "code", now
 
     def reply(self, messages, context=""):
         """Answer the last user message in one go. Adds every new message to `messages`."""

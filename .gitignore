@@ -12,3 +12,4 @@ data/train_all.jsonl
 data/train_draw.jsonl
 data/train_next.jsonl
 data/train_big.jsonl
+data/train_top.jsonl

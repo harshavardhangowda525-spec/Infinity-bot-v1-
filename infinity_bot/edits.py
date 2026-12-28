@@ -31,6 +31,8 @@ def apply(old, change):
         elif row[:2] == "+ " and groups:
             groups[-1][1].append(row[2:])
             last = "+"
+        elif not row:
+            last = ""  # an empty row ends one change
     for gone, come in groups:
         bare = [row.strip() for row in gone]
         at = next((i for i in range(len(rows)) if [row.strip() for row in rows[i:i + len(gone)]] == bare), None)
@@ -38,6 +40,37 @@ def apply(old, change):
             return None
         rows[at:at + len(gone)] = come
     return "\n".join(rows) if groups else None
+
+
+PARTS = r"headlines?|title|names?|buttons?|drawing|picture|illustration|text|colou?rs?|background|menu|phone|number|address|email|heading|big text|line|font|page|site|website|logo|footer|section|review|price"
+ORDER = re.compile(r"(?:(?:please|also|then|and|can you|could you) )*(?:"
+                   r"(?:make|change|use|add|put|remove|delete|take|get rid|rename|replace|turn|go|set|switch|swap|increase|reduce|shrink|stop|show|write|move|hide|drop)\b"
+                   rf"|(?:i|we) (?:want|need|also|don't|do not|are (?:called|at))\b|(?:the|our|my) (?:[\w'-]+ ){{0,3}}(?:{PARTS})\b|(?:{PARTS})(?: number| colou?r| text)?(?: #|: )"
+                   rf"|(?:no|bigger|smaller|larger|round|rounder|square|sharp|main|accent|text|background) (?:\w+ ){{0,2}}(?:{PARTS}|corners|movement)\b"
+                   r"|(?:under|below|at the end|before the end|in the menu|for) .*\b(?:write|say|add|change)\b"
+                   r"|\w+ instead of \w|\w+ said [\"“]|[\w' &-]{2,40} (?:should (?:say|be)\b|costs? |is [₹$£€]))", re.I)
+QUOTED = re.compile(r"\"[^\"]*\"|“[^”]*”|(?<!\w)'[^\n]*?'(?!\w)")
+
+
+def one_by_one(message):
+    """The separate changes in one message, in order. Anything unclear stays together."""
+    found = []
+    for row in message.split("\n"):
+        row = re.sub(r"^\s*(?:[-*•]|\d+[.)])\s+", "", row).strip()
+        inside, start = [m.span() for m in QUOTED.finditer(row)], 0
+        for m in re.finditer(r"(?:[.;!,]\s+(?:and |also |then )?|\s+(?:and|then)\s+)(?=\S)", row):
+            rest = row[m.end():]
+            if any(a < m.start() < b for a, b in inside) or not ORDER.match(rest):
+                continue
+            if re.match(r"(?:it|this|that|they)\b|\w+(?: \w+)? (?:it|that|them)\b(?! (?:to|in|into|bigger|smaller|look)\b)", rest, re.I) and not re.match(r"(?:also |then |and )*(?:make|turn|rename|change|name|call) it\b", rest, re.I):  # "remove it", "add that": about what was just said
+                continue
+            if re.match(r"(?:also )?(?:for|under|below|in the menu|at the end|before the end)\b", row[start:], re.I) and row[m.start()] == "," and not re.search(r"\b(?:write|say|add|put)\b", row[start:m.start()]):
+                continue  # "for cleaning, write ..."
+            found.append(row[start:m.start()])
+            start = m.end()
+        found.append(row[start:])
+    found = [re.sub(r"^(?:(?:also|and|then) )+", "", part.strip(), flags=re.I) for part in found]
+    return [part for part in found if part]
 
 
 def finish(code):

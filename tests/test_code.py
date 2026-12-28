@@ -7,7 +7,7 @@ from data import changes
 from data.coding import a_change, homepage, inner, lessons
 from data.trades import HELD_OUT, KINDS
 from data.websites import a_brief
-from infinity_bot.edits import apply, changed_lines, finish, finish_main, titles
+from infinity_bot.edits import apply, changed_lines, finish, finish_main, one_by_one, titles
 from infinity_bot.talk import OPENING, Talker
 
 
@@ -173,6 +173,47 @@ class LongTests(unittest.TestCase):
         old = "<p>a</p>\n</div>\n<p>b</p>\n</div>\n<p>c</p>"
         new = "<p>a</p>\n</div>\n<p>b</p>\n</div>\n<p>new</p>\n<p>c</p>"
         self.assertEqual(apply(old, changed_lines(old, new)), new)
+
+    def test_several_changes_are_told_apart(self):
+        for message, parts in [
+            ("make it gold and remove the drawing", ["make it gold", "remove the drawing"]),
+            ("1. bigger headline\n2. round buttons", ["bigger headline", "round buttons"]),
+            ("Use blue. Also make the headline smaller", ["Use blue", "make the headline smaller"]),
+            ("we don't do massage any more, remove it", ["we don't do massage any more, remove it"]),
+            ("for cleaning, write 'Quick, gentle and calm'", ["for cleaning, write 'Quick, gentle and calm'"]),
+            ("change the headline to “Make it, use it and love it”", ["change the headline to “Make it, use it and love it”"]),
+            ("add a section Good to know: Children are welcome, and so are dogs", ["add a section Good to know: Children are welcome, and so are dogs"]),
+        ]:
+            self.assertEqual(one_by_one(message), parts)
+
+    def test_several_changes_are_made_one_at_a_time(self):
+        code = homepage(a_brief(random.Random(4), list(KINDS))[1], 4)[1]
+        size = re.search(r"--ink:#\w+;", code)[0]
+
+        class Model(Talker):
+            asked = []
+
+            def _pieces(self, messages, context, sample, stop, max_new_tokens=400, code=False, begun=""):
+                self.asked.append(messages[-1]["content"])
+                if "ink" in self.asked[-1]:
+                    whole = f"- {size}\n+ --ink:#123456;"
+                elif "line" in self.asked[-1]:
+                    whole = "- </main>\n+ <p>new</p>\n+ </main>"
+                else:
+                    whole = "- not there\n+ x"
+                for letter in whole[len(begun):]:
+                    yield letter
+
+        bot, ask = Model(), "change the ink and add a line. Also remove the ghost"
+        events = list(bot.write("brief", code, change=ask))
+        self.assertEqual(bot.asked, ["change the ink", "add a line", "remove the ghost", "remove the ghost"])
+        self.assertIn(("missed", "remove the ghost"), events)
+        new = events[-1][1]
+        self.assertEqual(events[-1][0], "code")
+        self.assertEqual(new, code.replace(size, "--ink:#123456;").replace("</main>", "<p>new</p>\n</main>"))
+        text, bot.asked = "".join(v for k, v in events if k == "text"), []
+        for cut in range(0, len(text), 7):  # stopped anywhere, it carries on to the same page
+            self.assertEqual(list(bot.write("brief", code, change=ask, begun=text[:cut]))[-1], ("code", new), cut)
 
     def test_long_messages(self):
         from data.long_briefs import lessons as long_lessons

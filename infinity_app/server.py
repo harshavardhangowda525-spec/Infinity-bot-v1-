@@ -214,7 +214,7 @@ class App:
         brief = clean(data.get("brief"), "Your message")
         code = str(data.get("code") or "")[:20_000]
         page = clean(data.get("page"), "The page name", 60) if code and data.get("page") else ""
-        change = clean(data.get("change"), "Your message", 600) if code and not page else ""
+        change = clean(data.get("change"), "Your message", 2_000) if code and not page else ""
         if not self.talking.acquire(timeout=self.patience):
             raise Problem("Infi is still busy. Wait for it to finish.", 409)
         events = self._planning(self.bot.write(brief, code, page, change, sample=data.get("again") is True,
