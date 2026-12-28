@@ -1,4 +1,6 @@
-"""Fine-tune the base model on data/train.jsonl with LoRA:  python train.py"""
+"""Fine-tune the base model on data/train.jsonl with LoRA:  python train.py
+
+A bigger model on a graphics card with 24 GB:  python train.py --base Qwen/Qwen3-14B --four-bit --first-layer 0 --rank 32 --data data/train_big.jsonl --out runs/big"""
 import argparse
 import ctypes
 import json
@@ -89,7 +91,7 @@ def shared_prefix(examples):
     return n
 
 
-def batch_loss(model, items, prefix, pad, device, autocast):
+def batch_loss(model, items, prefix, pad, device, autocast, big=BIG):
     """Loss on the assistant tokens.
 
     The shared opening is most of every example, so it is run once and its
@@ -103,7 +105,7 @@ def batch_loss(model, items, prefix, pad, device, autocast):
     keep = targets != IGNORE
     core = model.get_base_model()
     with torch.autocast(device_type=device, dtype=torch.bfloat16, enabled=autocast):
-        if width > BIG and torch.is_grad_enabled():
+        if width > big and torch.is_grad_enabled():
             core.model.gradient_checkpointing_enable({"use_reentrant": False})
             hidden = core.model(input_ids=ids, attention_mask=mask, use_cache=False)[0][:, prefix:]
             core.model.gradient_checkpointing_disable()
@@ -130,6 +132,9 @@ def main():
     parser.add_argument("--lr", type=float, default=2e-4)
     parser.add_argument("--rank", type=int, default=16)
     parser.add_argument("--max-steps", type=int, default=0, help="stop early, for a speed test")
+    parser.add_argument("--base", default=BASE_MODEL, help="the model to start from")
+    parser.add_argument("--four-bit", action="store_true", help="hold the base model in 4 bits, for a big model on a graphics card")
+    parser.add_argument("--first-layer", type=int, default=FIRST_LAYER)
     parser.add_argument("--no-bf16", action="store_true")
     parser.add_argument("--lessons", help="JSON list of corrections from the app: [{q, a}]")
     parser.add_argument("--data", default=str(TRAIN_FILE), help="the lessons to learn from")
@@ -141,7 +146,11 @@ def main():
     torch.manual_seed(0)
     rng = random.Random(0)
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    tokenizer = AutoTokenizer.from_pretrained(BASE_MODEL, revision=BASE_REVISION)
+    if args.four_bit and device == "cpu":
+        parser.error("--four-bit needs a graphics card")
+    revision = BASE_REVISION if args.base == BASE_MODEL else None
+    big = 0 if args.four_bit else BIG
+    tokenizer = AutoTokenizer.from_pretrained(args.base, revision=revision)
     with open(args.data, encoding="utf-8") as f:
         rows = [json.loads(line) for line in f]
     examples = [(*encode(tokenizer, row["messages"], row.get("context", ""), row.get("code", False), row.get("given", False)), row.get("code", False)) for row in rows]
@@ -155,13 +164,19 @@ def main():
         with open(args.lessons, encoding="utf-8") as f:
             training += [(*encode(tokenizer, messages), False) for messages in lesson_chats(json.load(f))]
 
-    model = AutoModelForCausalLM.from_pretrained(BASE_MODEL, revision=BASE_REVISION, dtype=torch.float32 if args.no_bf16 else torch.bfloat16)
+    how = {}
+    if args.four_bit:
+        from transformers import BitsAndBytesConfig
+        how = {"device_map": {"": 0}, "quantization_config": BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_use_double_quant=True, bnb_4bit_compute_dtype=torch.bfloat16)}
+    model = AutoModelForCausalLM.from_pretrained(args.base, revision=revision, dtype=torch.float32 if args.no_bf16 else torch.bfloat16, **how)
     model = PeftModel.from_pretrained(model, args.start, is_trainable=True) if args.start else get_peft_model(model, LoraConfig(
         r=args.rank, lora_alpha=args.rank * 2, lora_dropout=0.05, task_type="CAUSAL_LM",
-        layers_to_transform=list(range(FIRST_LAYER, model.config.num_hidden_layers)),
+        layers_to_transform=list(range(args.first_layer, model.config.num_hidden_layers)),
         target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]))
     model.print_trainable_parameters()
-    model.to(device).train()
+    if not args.four_bit:
+        model.to(device)
+    model.train()
     params = [p for p in model.parameters() if p.requires_grad]
     optimizer = torch.optim.AdamW(params, lr=args.lr, weight_decay=0.01)
     total = args.epochs * len(make_batches(training, args.batch_size, random.Random(0)))
@@ -174,7 +189,7 @@ def main():
     def validate():
         model.eval()
         with torch.no_grad():
-            losses = [batch_loss(model, [validation[i] for i in batch], prefix[validation[batch[0]][2]], pad, device, autocast).item()
+            losses = [batch_loss(model, [validation[i] for i in batch], prefix[validation[batch[0]][2]], pad, device, autocast, big).item()
                       for batch in make_batches(validation, args.batch_size, random.Random(0))]
         model.train()
         return sum(losses) / len(losses)
@@ -194,7 +209,7 @@ def main():
             if step < done:
                 step += 1
                 continue
-            loss = batch_loss(model, [training[i] for i in batch], prefix[training[batch[0]][2]], pad, device, autocast)
+            loss = batch_loss(model, [training[i] for i in batch], prefix[training[batch[0]][2]], pad, device, autocast, big)
             loss.backward()
             torch.nn.utils.clip_grad_norm_(params, 1.0)
             optimizer.step()

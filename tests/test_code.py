@@ -3,6 +3,7 @@ import random
 import re
 import unittest
 
+from data import changes
 from data.coding import a_change, homepage, inner, lessons
 from data.trades import HELD_OUT, KINDS
 from data.websites import a_brief
@@ -160,6 +161,18 @@ class LongTests(unittest.TestCase):
             events = list(Model().write("A shop"))
             self.assertEqual(events[-1], ("code", head + good + end), size)
             self.assertEqual("".join(x for k, x in events if k == "text"), head + good + end)
+
+    def test_change_lessons_change_only_what_was_asked(self):
+        for row in changes.lessons(60, seed=5):
+            code, lines = row["messages"][1]["content"], row["messages"][3]["content"]
+            new = apply(code, lines)
+            self.assertEqual(finish(new), new)
+            self.assertEqual(apply(code, changed_lines(code, new)), new)
+
+    def test_something_new_goes_in_the_right_place(self):
+        old = "<p>a</p>\n</div>\n<p>b</p>\n</div>\n<p>c</p>"
+        new = "<p>a</p>\n</div>\n<p>b</p>\n</div>\n<p>new</p>\n<p>c</p>"
+        self.assertEqual(apply(old, changed_lines(old, new)), new)
 
     def test_long_messages(self):
         from data.long_briefs import lessons as long_lessons

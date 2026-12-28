@@ -10,8 +10,11 @@ def changed_lines(old, new):
     a, b = old.split("\n"), new.split("\n")
     for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
         if tag != "equal":
-            if i1 == i2:  # something new: say which line it follows
-                i1, j1 = i1 - 1, j1 - 1
+            if i1 == i2:  # something new: say which line it follows, or comes before if there are more lines like that
+                if i1 and a.index(a[i1 - 1]) == i1 - 1 or i2 == len(a):
+                    i1, j1 = i1 - 1, j1 - 1
+                else:
+                    i2, j2 = i2 + 1, j2 + 1
             out += ["- " + x for x in a[i1:i2]] + ["+ " + x for x in b[j1:j2]]
     return "\n".join(out)
 
