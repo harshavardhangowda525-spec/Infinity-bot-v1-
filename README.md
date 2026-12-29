@@ -45,28 +45,36 @@ How it is made: Infi writes a short **plan** (name, look, headline, offers, step
 HTML and CSS, and `web/motion.js` draws one of ten moving scenes. So the choices and the words are the model's; the layouts and
 animations are written by hand. Things only you know, such as your address, show as dashed boxes until you tell it.
 
-A shared link holds the whole website in the part after the `#`, which browsers don't send to the server. Anyone with the link can
-see it. The page that opens these links is `web/stage.html`, hosted as its own small public project.
-
 **Fix a website** reads a GitHub repository and looks for common faults: parts too wide for phones, broken links and
 pictures, unclosed tags and so on. These are rules in `infinity_app/repair.py`, not the model. You can download the fixed files.
 
-### Connect your own Vercel and GitHub
+### Connect your own accounts
 
-Set these where the app runs (on Vercel: the project's Environment Variables, marked Sensitive). Never put them in the code.
+Set these where the app runs (on Cloudflare: the Worker's Secrets). Never put them in the code.
 
 | Setting | What Infi can then do |
 |---|---|
-| `VERCEL_TOKEN`, `VERCEL_TEAM` | **Publish to my Vercel**: gives a finished website its own public project and address. It only touches projects it made (`infi-site-...`) |
+| `VERCEL_TOKEN`, `VERCEL_TEAM` | Only when you run the app yourself. **Publish** gives a finished website its own public project and address. It only touches projects it made (`infi-site-...`). On Cloudflare, publishing works without a key |
 | `GITHUB_TOKEN` | Open your private repositories, and **Send the fix to GitHub**: a new branch and a pull request. Your site changes only when you merge it |
 
 Anyone who can open the app can use these buttons, so keep the address behind a login.
 
 ## Put it online
 
-The `Dockerfile` builds an online version for a small server (1 processor core, 2 GB of memory), such as Vercel's free plan.
-It runs a shrunken copy of the model. The server keeps nothing: chats, memories, corrections and websites are saved in your browser.
-It has no login of its own, so protect the address, for example with Vercel Authentication. Training is not available online,
+Infinity runs on Cloudflare (`cloudflare/`), on the Workers Paid plan:
+
+- `worker.js` serves the pages, asks for a passcode (the secret `PASSCODE`) and publishes websites. It wakes Infi's container only when needed,
+  lets it sleep after 5 minutes, and stops at `HOURS_A_MONTH` hours awake so the bill can't run away.
+- The `Dockerfile` is that container: Infi's shrunken models, the library and the speech model (4 processor cores, 12 GB of memory).
+- `sites.js` shows the published websites, at an address away from the app.
+
+```bash
+sh cloudflare/pages.sh
+npx wrangler deploy -c cloudflare/sites.jsonc
+npx wrangler deploy -c cloudflare/wrangler.jsonc
+```
+
+The server keeps only published websites: chats, memories, corrections and drafts are saved in your browser. Training is not available online,
 but Studio lets you download your corrections. Train with them on a bigger computer:
 
 ```bash

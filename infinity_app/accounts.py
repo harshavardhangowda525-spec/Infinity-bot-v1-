@@ -21,7 +21,7 @@ FILE = re.compile(r"^(?:[a-z0-9-]{1,60}\.(?:html|css|js)|fonts/[a-z]{1,30}\.woff
 
 
 def ready():
-    return {"vercel": bool(os.environ.get("VERCEL_TOKEN")), "github": bool(os.environ.get("GITHUB_TOKEN"))}
+    return {"publish": bool(os.environ.get("VERCEL_TOKEN")), "github": bool(os.environ.get("GITHUB_TOKEN"))}
 
 
 def _ask(service, method, url, key, **options):

@@ -1,0 +1,8 @@
+{
+  "name": "infi-sites",
+  "main": "sites.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "assets": { "directory": "sitefonts", "binding": "ASSETS", "run_worker_first": true, "html_handling": "none" },
+  "kv_namespaces": [{ "binding": "SITES", "id": "31172802b9b8459d973129b3c1a90c60" }]
+}

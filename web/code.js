@@ -1,7 +1,6 @@
 "use strict";
 /* The Code page. Infi writes websites as code, line by line. Sites are kept in this browser.
    Sites made before that have a plan instead of code, and site.js draws those. */
-const SHARE = "https://infinity-sites-infi.vercel.app/";  // shows a website whose plan is in the link
 const $ = (id) => document.getElementById(id);
 const small = matchMedia("(max-width: 860px)");
 const ICONS = {
@@ -20,7 +19,7 @@ let sites = load("infinity-sites", []);
 let site = null, view = "new", busy = null, sideOpen = !small.matches, tab = "preview", file = "index.html", frame = null, ready = false, parts = { parts: [], part: 0 };
 let live = null;  // the code being written right now: { site, file, text }
 let lobby = [], waiting = null;  // talk before there is a website, and what Infi just asked about
-let linked = { vercel: false, github: false }, repos = null;  // whether the owner's own accounts are connected
+let linked = { publish: false, github: false }, repos = null;  // whether the owner's own accounts are connected
 let draft = { text: "", feeling: "", size: "website", repo: "", problem: "" }, report = null, picked = "index.html", phoneSize = false, wantsChat = true;
 document.documentElement.dataset.theme = (() => { try { return localStorage.getItem("theme") || ""; } catch { return ""; } })() || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
 function keep() { try { localStorage.setItem("infinity-sites", JSON.stringify(sites.slice(0, 40))); } catch { say("This browser's storage is full, so new changes aren't saved."); } }
@@ -316,11 +315,6 @@ async function download() {
     give(zip(files), (site.name === "none" ? "website" : site.name).toLowerCase().replace(/[^a-z0-9]+/g, "-") + ".zip"); say("Downloaded. Unzip it and open index.html.");
   } catch { say("The download didn't work. Please try again."); }
 }
-async function shareLink() {
-  const body = JSON.stringify({ plan: site.plan, motion: site.motion, details: site.details });
-  const bytes = new Uint8Array(await new Response(new Blob([body]).stream().pipeThrough(new CompressionStream("deflate-raw"))).arrayBuffer());
-  return SHARE + "#" + btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
 async function copy(text) { try { await navigator.clipboard.writeText(text); say("Copied"); } catch { say("Your browser didn't allow copying."); } }
 
 // ---- drawing the page
@@ -379,7 +373,7 @@ function drawChat() {
     if (m.role === "me") rows.push(h("div", { class: "me" }, m.text));
     else rows.push(h("div", { class: "said" }, m.text, i === last && !busy && h("div", { class: "row" },
       (m.ask || m.more) && h("button", { class: "solid", onclick: () => approve() }, m.more ? "Carry on" : site.code ? "Yes, write the other pages" : "Yes, build all pages"), m.ask && h("button", { class: "line", onclick: () => create("", true) }, "Try another idea"),
-      m.built && h("button", { class: "solid", onclick: openLink }, site.code ? "Put online" : "Get link"), m.built && h("button", { class: "line", onclick: download }, "Download"), m.rewrite && h("button", { class: "solid", onclick: () => create(site.brief) }, "Write it in code"), m.retry && h("button", { class: "solid", onclick: () => create("", true) }, "Try again"))));
+      m.built && h("button", { class: "solid", onclick: openLink }, "Put online"), m.built && h("button", { class: "line", onclick: download }, "Download"), m.rewrite && h("button", { class: "solid", onclick: () => create(site.brief) }, "Write it in code"), m.retry && h("button", { class: "solid", onclick: () => create("", true) }, "Try again"))));
     if (i === 0) { const card = understood(); if (card) rows.push(card); }
   });
   if (busy && !(busy.talking && site.chat.at(-1).role === "infi")) rows.push(h("div", { class: "wait", role: "status" }, h("span", { class: "pulse" }), busy.talking ? "Thinking…" : live ? h("span", { id: "doing" }, doing()) : site.plan ? "Changing it…" : site.growing ? "Designing the homepage…" : "Reading your brief…"));
@@ -428,7 +422,7 @@ function drawBar() {
   put(bar, built ? h("div", { class: "seg", role: "group", "aria-label": "Show" }, tabs.map(([t, l]) => h("button", { class: "chip", "aria-pressed": String(tab === t), onclick: () => { tab = t; drawSite(); paint(); } }, l))) : h("span", { class: "soft stagename" }, live ? "Infi is writing" : site.stage === "design" ? "Design, not built yet" : ""),
     tab === "preview" && built && pages.length > 1 ? h("div", { class: "pages", role: "group", "aria-label": "Page" }, pages.map((p) => h("button", { class: "chip", "aria-pressed": String(p.file === file), onclick: () => { file = p.file; paint(); drawBar(); } }, p.title))) : h("span", { class: "gap" }),
     tab === "preview" && h("div", { class: "seg sizes", role: "group", "aria-label": "Screen" }, [["wide", false, "Computer"], ["phone", true, "Phone"]].map(([ic, v, l]) => h("button", { class: "chip", "aria-label": l, title: l, "aria-pressed": String(phoneSize === v), onclick: () => { phoneSize = v; drawBar(); } }, icon(ic)))),
-    built && h("button", { class: "solid", onclick: openLink }, site.code ? "Put online" : "Get link"));
+    built && h("button", { class: "solid", onclick: openLink }, "Put online"));
   $("view").className = phoneSize ? "phone" : ""; $("both").hidden = tab !== "preview"; $("code").hidden = tab !== "code"; $("view").classList.toggle("blank", !site.plan && !site.growing && !site.code);
   if (tab === "code") drawCode();
 }
@@ -440,23 +434,16 @@ async function drawCode() {
   const files = await allFiles(), names = Object.keys(files), box = $("code"); if (!box) return; if (!files[picked]) picked = names[0];
   put(box, h("div", { class: "files" }, names.map((n) => h("button", { "aria-pressed": String(n === picked), onclick: () => { picked = n; drawCode(); } }, n)), h("span", { class: "gap" }), h("button", { onclick: () => copy(files[picked]) }, icon("copy", 15), "Copy"), h("button", { onclick: download }, icon("save", 15), "Download all")), h("pre", { tabindex: 0 }, site.code ? files[picked].split("\n").map(Written.line) : files[picked]));
 }
-async function openLink() {
-  if (site.code) {  // its code can't be squeezed into a link, so it gets an address of its own
-    const d = h("dialog", { onclose: () => d.remove() }, h("div", { class: "ask" }, h("h3", {}, "Put your website online"), linked.vercel ? publishBox() : h("p", {}, "Connect your Vercel account to give it an address, or download the files and put them on any web host."),
-      h("div", { class: "row" }, h("button", { class: "line", onclick: () => { d.close(); download(); } }, "Download the files"), h("span", { class: "gap" }), h("button", { class: "line", onclick: () => d.close() }, "Close"))));
-    document.body.append(d); return d.showModal();
-  }
-  const link = await shareLink(), box = h("input", { class: "field", value: link, readonly: true, "aria-label": "Link", onclick: (e) => e.target.select() });
-  const d = h("dialog", { onclose: () => d.remove() }, h("div", { class: "ask" }, h("h3", {}, "Your website's link"), box, h("p", { class: "soft small" }, "Anyone with this link can see the site. It holds this exact version, so get a new link after you change something."),
-    linked.vercel && publishBox(),
-    h("div", { class: "row" }, h("button", { class: linked.vercel ? "line" : "solid", onclick: () => copy(link) }, "Copy link"), h("a", { class: "line", href: link, target: "_blank", rel: "noopener" }, "Open it"), h("button", { class: "line", onclick: () => { d.close(); download(); } }, "Download the files"), h("span", { class: "gap" }), h("button", { class: "line", onclick: () => d.close() }, "Close"))));
+function openLink() {
+  const d = h("dialog", { onclose: () => d.remove() }, h("div", { class: "ask" }, h("h3", {}, "Put your website online"), linked.publish ? publishBox() : h("p", {}, "Download the files and put them on any web host."),
+    h("div", { class: "row" }, h("button", { class: "line", onclick: () => { d.close(); download(); } }, "Download the files"), h("span", { class: "gap" }), h("button", { class: "line", onclick: () => d.close() }, "Close"))));
   document.body.append(d); d.showModal();
 }
-/** Puts the site in a Vercel project of its own, in the owner's account. */
+/** Gives the site an address of its own, in the owner's account. */
 function publishBox() {
   const box = h("div", { class: "own" }), mine = site;
-  const show = (state) => put(box, h("b", {}, mine.address ? "On your Vercel" : "Give it its own address"),
-    mine.address ? h("a", { href: mine.address, target: "_blank", rel: "noopener" }, mine.address.replace("https://", "")) : h("p", { class: "soft small" }, "Makes a new public project in your Vercel account, with a short address."),
+  const show = (state) => put(box, h("b", {}, mine.address ? "Your website's address" : "Give it its own address"),
+    mine.address ? h("a", { href: mine.address, target: "_blank", rel: "noopener" }, mine.address.replace("https://", "")) : h("p", { class: "soft small" }, "Anyone with the address can see the site."),
     h("button", { class: "solid", disabled: state === "busy", onclick: async () => {
       show("busy");
       try {
@@ -466,7 +453,7 @@ function publishBox() {
         Object.assign(mine, { project: (got.value || got).project, address: (got.value || got).address }); keep(); say("Your website is live.");
       } catch (e) { say(e.message); }
       show();
-    } }, state === "busy" ? "Publishing…" : mine.address ? "Publish the latest version" : "Publish to my Vercel"));
+    } }, state === "busy" ? "Publishing…" : mine.address ? "Publish the latest version" : "Publish"));
   show(); return box;
 }
 async function sendFix(button) {

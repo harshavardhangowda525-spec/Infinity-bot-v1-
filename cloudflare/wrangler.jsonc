@@ -1,0 +1,13 @@
+{
+  "name": "infinity-infi",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "assets": { "directory": "site", "binding": "ASSETS", "run_worker_first": true, "html_handling": "none" },
+  "kv_namespaces": [{ "binding": "SITES", "id": "31172802b9b8459d973129b3c1a90c60" }],
+  "vars": { "SITES_ADDRESS": "https://infi-sites.infinitywebandapps.workers.dev", "HOURS_A_MONTH": "20" },
+  "durable_objects": { "bindings": [{ "name": "INFI", "class_name": "Infi" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Infi"] }],
+  "containers": [{ "class_name": "Infi", "image": "../Dockerfile", "instance_type": "standard-4", "max_instances": 1 }],
+  "observability": { "enabled": true }
+}

@@ -13,3 +13,8 @@ data/train_draw.jsonl
 data/train_next.jsonl
 data/train_big.jsonl
 data/train_top.jsonl
+cloudflare/site/
+cloudflare/sitefonts/
+.wrangler/
+node_modules/
+cloudflare/.dev.vars
